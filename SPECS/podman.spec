@@ -1,27 +1,5 @@
-# If any of the following macros should be set otherwise,
-# you can wrap any of them with the following conditions:
-# - %%if 0%%{centos} == 7
-# - %%if 0%%{?rhel} == 7
-# - %%if 0%%{?fedora} == 23
-# Or just test for particular distribution:
-# - %%if 0%%{centos}
-# - %%if 0%%{?rhel}
-# - %%if 0%%{?fedora}
-#
-# Be aware, on centos, both %%rhel and %%centos are set. If you want to test
-# rhel specific macros, you can use %%if 0%%{?rhel} && 0%%{?centos} == 0 condition.
-# (Don't forget to replace double percentage symbol with single one in order to apply a condition)
-
-# Generate devel rpm
-%global with_devel 0
-# Build project from bundled dependencies
-%global with_bundled 1
-# Build with debug info rpm
 %global with_debug 1
-# Run tests in check section
 %global with_check 0
-# Generate unit-test rpm
-%global with_unit_test 0
 
 %if 0%{?with_debug}
 %global _find_debuginfo_dwz_opts %{nil}
@@ -42,17 +20,17 @@
 %global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
 %global import_path %{provider_prefix}
 %global git_podman https://%{provider}.%{provider_tld}/%{project}/%{repo}
-%global commit 3e0ff127c2210cc54681a776e12d8f1d3ae66630
+%global commit 07912105635ac54fbf174e394b94899dc23cbf40
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
 
 %global import_path_conmon github.com/kubernetes-incubator/cri-o
 %global git_conmon https://%{import_path_conmon}
-%global commit_conmon 1c0c3b0778f805b82970cdbc93529306f8f75e61
+%global commit_conmon 0acf849406a02620e13376c4f0902e02e775c21e
 %global shortcommit_conmon %(c=%{commit_conmon}; echo ${c:0:7})
 
 Name: podman
-Version: 0.6.1
-Release: 3.git%{shortcommit}%{?dist}
+Version: 0.7.3
+Release: 1.git%{shortcommit}%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
 URL: %{git_podman}
@@ -64,7 +42,13 @@ Source1: %{git_conmon}/archive/%{commit_conmon}/cri-o-%{shortcommit_conmon}.tar.
 ExclusiveArch: aarch64 %{arm} ppc64le s390x x86_64
 # If go_compiler is not set to 1, there is no virtual provide. Use golang instead.
 BuildRequires: %{?go_compiler:compiler(go-compiler)}%{!?go_compiler:golang}
+%if 0%{?rhel} > 7
+BuildRequires: go-toolset-7-golang-bin
+BuildRequires: go-toolset-7-runtime
+%endif
+%if 0%{?fedora} || 0%{?rhel} <= 7
 BuildRequires: btrfs-progs-devel
+%endif
 BuildRequires: device-mapper-devel
 BuildRequires: glib2-devel
 BuildRequires: glibc-devel
@@ -81,7 +65,6 @@ Requires: runc
 Requires: skopeo-containers >= 0.1.29-3
 # can't use default conmon right now, so we ship our own
 #Requires:       conmon
-Requires: buildah
 Requires: containernetworking-plugins >= 0.7.0-101
 Requires: iptables
 Requires: atomic-registries >= 1.22.1-3
@@ -192,163 +175,9 @@ Provides: bundled(golang(gopkg.in/yaml.v2)) = v2
 libpod provides a library for applications looking to use
 the Container Pod concept popularized by Kubernetes.
 
-%if 0%{?with_devel}
-%package -n libpod-devel
-Summary:       Library for applications looking to use Container Pods
-BuildArch:     noarch
-
-%if 0%{?with_check} && ! 0%{?with_bundled}
-BuildRequires: golang(github.com/BurntSushi/toml)
-BuildRequires: golang(github.com/containerd/cgroups)
-BuildRequires: golang(github.com/containernetworking/plugins/pkg/ns)
-BuildRequires: golang(github.com/containers/image/copy)
-BuildRequires: golang(github.com/containers/image/directory)
-BuildRequires: golang(github.com/containers/image/docker)
-BuildRequires: golang(github.com/containers/image/docker/archive)
-BuildRequires: golang(github.com/containers/image/docker/reference)
-BuildRequires: golang(github.com/containers/image/docker/tarfile)
-BuildRequires: golang(github.com/containers/image/image)
-BuildRequires: golang(github.com/containers/image/oci/archive)
-BuildRequires: golang(github.com/containers/image/pkg/strslice)
-BuildRequires: golang(github.com/containers/image/pkg/sysregistries)
-BuildRequires: golang(github.com/containers/image/signature)
-BuildRequires: golang(github.com/containers/image/storage)
-BuildRequires: golang(github.com/containers/image/tarball)
-BuildRequires: golang(github.com/containers/image/transports/alltransports)
-BuildRequires: golang(github.com/containers/image/types)
-BuildRequires: golang(github.com/containers/storage)
-BuildRequires: golang(github.com/containers/storage/pkg/archive)
-BuildRequires: golang(github.com/containers/storage/pkg/idtools)
-BuildRequires: golang(github.com/containers/storage/pkg/reexec)
-BuildRequires: golang(github.com/coreos/go-systemd/dbus)
-BuildRequires: golang(github.com/cri-o/ocicni/pkg/ocicni)
-BuildRequires: golang(github.com/docker/distribution/reference)
-BuildRequires: golang(github.com/docker/docker/daemon/caps)
-BuildRequires: golang(github.com/docker/docker/pkg/mount)
-BuildRequires: golang(github.com/docker/docker/pkg/namesgenerator)
-BuildRequires: golang(github.com/docker/docker/pkg/stringid)
-BuildRequires: golang(github.com/docker/docker/pkg/system)
-BuildRequires: golang(github.com/docker/docker/pkg/term)
-BuildRequires: golang(github.com/docker/docker/pkg/truncindex)
-BuildRequires: golang(github.com/ghodss/yaml)
-BuildRequires: golang(github.com/godbus/dbus)
-BuildRequires: golang(github.com/mattn/go-sqlite3)
-BuildRequires: golang(github.com/mrunalp/fileutils)
-BuildRequires: golang(github.com/opencontainers/go-digest)
-BuildRequires: golang(github.com/opencontainers/image-spec/specs-go/v1)
-BuildRequires: golang(github.com/opencontainers/runc/libcontainer)
-BuildRequires: golang(github.com/opencontainers/runtime-spec/specs-go)
-BuildRequires: golang(github.com/opencontainers/runtime-tools/generate)
-BuildRequires: golang(github.com/opencontainers/selinux/go-selinux)
-BuildRequires: golang(github.com/opencontainers/selinux/go-selinux/label)
-BuildRequires: golang(github.com/pkg/errors)
-BuildRequires: golang(github.com/sirupsen/logrus)
-BuildRequires: golang(github.com/ulule/deepcopier)
-BuildRequires: golang(golang.org/x/crypto/ssh/terminal)
-BuildRequires: golang(golang.org/x/sys/unix)
-BuildRequires: golang(k8s.io/apimachinery/pkg/util/wait)
-BuildRequires: golang(k8s.io/client-go/tools/remotecommand)
-BuildRequires: golang(k8s.io/kubernetes/pkg/kubelet/container)
-%endif
-
-Requires:      golang(github.com/BurntSushi/toml)
-Requires:      golang(github.com/containerd/cgroups)
-Requires:      golang(github.com/containernetworking/plugins/pkg/ns)
-Requires:      golang(github.com/containers/image/copy)
-Requires:      golang(github.com/containers/image/directory)
-Requires:      golang(github.com/containers/image/docker)
-Requires:      golang(github.com/containers/image/docker/archive)
-Requires:      golang(github.com/containers/image/docker/reference)
-Requires:      golang(github.com/containers/image/docker/tarfile)
-Requires:      golang(github.com/containers/image/image)
-Requires:      golang(github.com/containers/image/oci/archive)
-Requires:      golang(github.com/containers/image/pkg/strslice)
-Requires:      golang(github.com/containers/image/pkg/sysregistries)
-Requires:      golang(github.com/containers/image/signature)
-Requires:      golang(github.com/containers/image/storage)
-Requires:      golang(github.com/containers/image/tarball)
-Requires:      golang(github.com/containers/image/transports/alltransports)
-Requires:      golang(github.com/containers/image/types)
-Requires:      golang(github.com/containers/storage)
-Requires:      golang(github.com/containers/storage/pkg/archive)
-Requires:      golang(github.com/containers/storage/pkg/idtools)
-Requires:      golang(github.com/containers/storage/pkg/reexec)
-Requires:      golang(github.com/coreos/go-systemd/dbus)
-Requires:      golang(github.com/cri-o/ocicni/pkg/ocicni)
-Requires:      golang(github.com/docker/distribution/reference)
-Requires:      golang(github.com/docker/docker/daemon/caps)
-Requires:      golang(github.com/docker/docker/pkg/mount)
-Requires:      golang(github.com/docker/docker/pkg/namesgenerator)
-Requires:      golang(github.com/docker/docker/pkg/stringid)
-Requires:      golang(github.com/docker/docker/pkg/system)
-Requires:      golang(github.com/docker/docker/pkg/term)
-Requires:      golang(github.com/docker/docker/pkg/truncindex)
-Requires:      golang(github.com/ghodss/yaml)
-Requires:      golang(github.com/godbus/dbus)
-Requires:      golang(github.com/mattn/go-sqlite3)
-Requires:      golang(github.com/mrunalp/fileutils)
-Requires:      golang(github.com/opencontainers/go-digest)
-Requires:      golang(github.com/opencontainers/image-spec/specs-go/v1)
-Requires:      golang(github.com/opencontainers/runc/libcontainer)
-Requires:      golang(github.com/opencontainers/runtime-spec/specs-go)
-Requires:      golang(github.com/opencontainers/runtime-tools/generate)
-Requires:      golang(github.com/opencontainers/selinux/go-selinux)
-Requires:      golang(github.com/opencontainers/selinux/go-selinux/label)
-Requires:      golang(github.com/pkg/errors)
-Requires:      golang(github.com/sirupsen/logrus)
-Requires:      golang(github.com/ulule/deepcopier)
-Requires:      golang(golang.org/x/crypto/ssh/terminal)
-Requires:      golang(golang.org/x/sys/unix)
-Requires:      golang(k8s.io/apimachinery/pkg/util/wait)
-Requires:      golang(k8s.io/client-go/tools/remotecommand)
-Requires:      golang(k8s.io/kubernetes/pkg/kubelet/container)
-
-Provides:      golang(%{import_path}/cmd/%{name}/docker) = %{version}-%{release}
-Provides:      golang(%{import_path}/cmd/%{name}/formats) = %{version}-%{release}
-Provides:      golang(%{import_path}/libkpod) = %{version}-%{release}
-Provides:      golang(%{import_path}/libpod) = %{version}-%{release}
-Provides:      golang(%{import_path}/libpod/common) = %{version}-%{release}
-Provides:      golang(%{import_path}/libpod/driver) = %{version}-%{release}
-Provides:      golang(%{import_path}/libpod/layers) = %{version}-%{release}
-Provides:      golang(%{import_path}/pkg/annotations) = %{version}-%{release}
-Provides:      golang(%{import_path}/pkg/chrootuser) = %{version}-%{release}
-Provides:      golang(%{import_path}/pkg/registrar) = %{version}-%{release}
-Provides:      golang(%{import_path}/pkg/storage) = %{version}-%{release}
-Provides:      golang(%{import_path}/utils) = %{version}-%{release}
-
-%description -n  libpod-devel
-%{summary}
-
-This package contains library source intended for
-building other packages which use import path with
-%{import_path} prefix.
-%endif
-
-%if 0%{?with_unit_test} && 0%{?with_devel}
-%package unit-test-devel
-Summary:         Unit tests for %{name} package
-%if 0%{?with_check}
-#Here comes all BuildRequires: PACKAGE the unit tests
-#in %%check section need for running
-%endif
-
-# test subpackage tests code from devel subpackage
-Requires:        %{name}-devel = %{version}-%{release}
-
-%if 0%{?with_check} && ! 0%{?with_bundled}
-BuildRequires: golang(github.com/stretchr/testify/assert)
-BuildRequires: golang(github.com/urfave/cli)
-%endif
-
-Requires:      golang(github.com/stretchr/testify/assert)
-Requires:      golang(github.com/urfave/cli)
-
-%description unit-test-devel
-%{summary}
-libpod provides a library for applications looking to use the Container Pod concept popularized by Kubernetes.
-
-This package contains unit tests for project
-providing packages with %{import_path} prefix.
+# Go Toolset
+%if 0%{?rhel} > 7
+%{?enable_gotoolset7}
 %endif
 
 %prep
@@ -399,59 +228,10 @@ install -p -m 644 %{repo}.conf %{buildroot}%{_datadir}/containers
 install -dp %{buildroot}%{_libexecdir}/%{name}
 install -p -m 755 cri-o-%{commit_conmon}/bin/conmon %{buildroot}%{_libexecdir}/%{name}
 
-# source codes for building projects
-%if 0%{?with_devel}
-install -d -p %{buildroot}/%{gopath}/src/%{import_path}/
-
-echo "%%dir %%{gopath}/src/%%{import_path}/." >> devel.file-list
-# find all *.go but no *_test.go files and generate devel.file-list
-for file in $(find . \( -iname "*.go" -or -iname "*.s" \) \! -iname "*_test.go" | grep -v "vendor") ; do
-    dirprefix=$(dirname $file)
-    install -d -p %{buildroot}/%{gopath}/src/%{import_path}/$dirprefix
-    cp -pav $file %{buildroot}/%{gopath}/src/%{import_path}/$file
-    echo "%%{gopath}/src/%%{import_path}/$file" >> devel.file-list
-
-    while [ "$dirprefix" != "." ]; do
-        echo "%%dir %%{gopath}/src/%%{import_path}/$dirprefix" >> devel.file-list
-        dirprefix=$(dirname $dirprefix)
-    done
-done
-%endif
-
-# testing files for this project
-%if 0%{?with_unit_test} && 0%{?with_devel}
-install -d -p %{buildroot}/%{gopath}/src/%{import_path}/
-# find all *_test.go files and generate unit-test-devel.file-list
-for file in $(find . -iname "*_test.go" | grep -v "vendor") ; do
-    dirprefix=$(dirname $file)
-    install -d -p %{buildroot}/%{gopath}/src/%{import_path}/$dirprefix
-    cp -pav $file %{buildroot}/%{gopath}/src/%{import_path}/$file
-    echo "%%{gopath}/src/%%{import_path}/$file" >> unit-test-devel.file-list
-
-    while [ "$dirprefix" != "." ]; do
-        echo "%%dir %%{gopath}/src/%%{import_path}/$dirprefix" >> devel.file-list
-        dirprefix=$(dirname $dirprefix)
-    done
-done
-%endif
-
-%if 0%{?with_devel}
-sort -u -o devel.file-list devel.file-list
-%endif
-
 %check
-%if 0%{?with_check} && 0%{?with_unit_test} && 0%{?with_devel}
-%if ! 0%{?with_bundled}
-export GOPATH=%{buildroot}/%{gopath}:%{gopath}
-%else
-# Since we aren't packaging up the vendor directory we need to link
-# back to it somehow. Hack it up so that we can add the vendor
-# directory from BUILD dir as a gopath to be searched when executing
-# tests from the BUILDROOT dir.
+%if 0%{?with_check}
 ln -s ./ ./vendor/src # ./vendor/src -> ./vendor
-
 export GOPATH=%{buildroot}/%{gopath}:$(pwd)/vendor:%{gopath}
-%endif
 
 %if ! 0%{?gotest:1}
 %global gotest go test
@@ -480,20 +260,30 @@ export GOPATH=%{buildroot}/%{gopath}:$(pwd)/vendor:%{gopath}
 %{_unitdir}/io.%{project}.%{name}.socket
 %{_prefix}/lib/tmpfiles.d/%{name}.conf
 
-%if 0%{?with_devel}
-%files -n libpod-devel -f devel.file-list
-%license LICENSE
-%doc README.md CONTRIBUTING.md pkg/hooks/README-hooks.md install.md code-of-conduct.md transfer.md
-%dir %{gopath}/src/%{provider}.%{provider_tld}/%{project}
-%endif
-
-%if 0%{?with_unit_test} && 0%{?with_devel}
-%files unit-test-devel -f unit-test-devel.file-list
-%license LICENSE
-%doc README.md CONTRIBUTING.md pkg/hooks/README-hooks.md install.md code-of-conduct.md transfer.md
-%endif
-
 %changelog
+* Sat Jul 21 2018 Dan Walsh <dwalsh@redhat.com> - 0.7.3-2.git079121
+- Turn on ostree support
+- Upstream 0.7.3
+
+* Sat Jul 14 2018 Dan Walsh <dwalsh@redhat.com> - 0.7.2-2.git4ca4c5f
+- Upstream 0.7.2 release
+
+* Wed Jul 11 2018 Frantisek Kluknavsky <fkluknav@redhat.com> - 0.7.1-3.git84cfdb2
+- rebuilt
+
+* Wed Jul 11 2018 Frantisek Kluknavsky <fkluknav@redhat.com> - 0.7.1-2.git84cfdb2
+- rebase to 84cfdb2
+
+* Sun Jul 08 2018 Dan Walsh <dwalsh@redhat.com> - 0.7.1-1.git802d4f2
+- Upstream 0.7.1 release
+
+* Mon Jun 25 2018 Lokesh Mandvekar <lsm5@redhat.com> - 0.6.4-2.gitd5beb2f
+- disable devel and unittest subpackages
+- include conditionals for rhel-8.0
+
+* Fri Jun 22 2018 Dan Walsh <dwalsh@redhat.com> - 0.6.4-1.gitd5beb2f
+- do not compress debuginfo with dwz to support delve debugger
+
 * Mon Jun 04 2018 Lokesh Mandvekar <lsm5@redhat.com> - 0.6.1-3.git3e0ff12
 - do not compress debuginfo with dwz to support delve debugger
 
