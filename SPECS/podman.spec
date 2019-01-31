@@ -18,7 +18,7 @@
 %global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
 %global import_path %{provider_prefix}
 %global git_podman https://%{provider}.%{provider_tld}/%{project}/%{repo}
-%global commit 594495db2637a6e485fffd8aa57c193244e16578
+%global commit 9551f6bb379d4af56dfb63ddf0f3682e40a6694e
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
 
 %global import_path_conmon github.com/kubernetes-sigs/cri-o
@@ -27,8 +27,8 @@
 %global shortcommit_conmon %(c=%{commit_conmon}; echo ${c:0:7})
 
 Name: podman
-Version: 0.11.1.1
-Release: 3.git%{shortcommit}%{?dist}
+Version: 0.12.1.2
+Release: 2.git%{shortcommit}%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
 URL: %{git_podman}
@@ -42,8 +42,8 @@ ExclusiveArch: aarch64 %{arm} ppc64le s390x x86_64
 %if 0%{?fedora} || 0%{?centos}
 BuildRequires: %{?go_compiler:compiler(go-compiler)}%{!?go_compiler:golang}
 %else
-BuildRequires: go-toolset-7-runtime
-BuildRequires: go-toolset-7-golang-bin
+BuildRequires: go-toolset-1.10
+#BuildRequires: openssl-devel
 %endif #fedora
 %if 0%{?fedora} || 0%{?rhel} <= 7
 BuildRequires: btrfs-progs-devel
@@ -59,7 +59,6 @@ BuildRequires: libgpg-error-devel
 BuildRequires: libseccomp-devel
 BuildRequires: libselinux-devel
 BuildRequires: pkgconfig
-BuildRequires: openssl-devel
 Requires: runc
 Requires: skopeo-containers >= 0.1.29-3
 # can't use default conmon right now, so we ship our own
@@ -191,7 +190,7 @@ executing %{name} commands, it also creates links between all Docker CLI man
 pages and %{name}.
 
 # Go Toolset
-%{?enable_gotoolset7}
+%{?enable_gotoolset110}
 
 %prep
 %autosetup -Sgit -n %{repo}-%{commit}
@@ -250,6 +249,9 @@ install -p -m 755 cri-o-%{commit_conmon}/bin/conmon %{buildroot}%{_libexecdir}/%
 
 rm -rf %{buildroot}/src/github.com/containers/*
 
+#https://bugzilla.redhat.com/show_bug.cgi?id=1657303 varlink not in rhel7
+rm -f %{buildroot}/%{_unitdir}/io.%{name}.service %{buildroot}/%{_unitdir}/io.%{name}.socket
+
 %check
 %if 0%{?with_check}
 ln -s ./ ./vendor/src # ./vendor/src -> ./vendor
@@ -279,14 +281,21 @@ export GOPATH=%{buildroot}/%{gopath}:$(pwd)/vendor:%{gopath}
 %config(noreplace) %{_sysconfdir}/cni/net.d/87-%{name}-bridge.conflist
 %{_datadir}/containers/%{repo}.conf
 %{_prefix}/lib/tmpfiles.d/%{name}.conf
-%{_unitdir}/io.%{name}.service
-%{_unitdir}/io.%{name}.socket
 
 %files docker
 %{_bindir}/docker
 %{_mandir}/man1/docker*.1*
 
 %changelog
+* Fri Dec 14 2018 Frantisek Kluknavsky <fkluknav@redhat.com> - 0.12.1.2-2.git9551f6b
+- rebase
+
+* Mon Dec 10 2018 Frantisek Kluknavsky <fkluknav@redhat.com> - 0.11.1.1-5.git594495d
+- varlink not in rhel7, remove unitfiles. https://bugzilla.redhat.com/show_bug.cgi?id=1657303
+
+* Wed Nov 21 2018 Frantisek Kluknavsky <fkluknav@redhat.com> - 0.11.1.1-4.git594495d
+- openssl-devel needed only with scl go toolset
+
 * Thu Nov 15 2018 Lokesh Mandvekar <lsm5@redhat.com> - 0.11.1.1-3.git594495d
 - correctly generate debuginfo by updating gobuild def
 
