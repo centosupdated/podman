@@ -9,37 +9,36 @@
 %endif
 
 %define gobuild(o:) go build -buildmode pie -compiler gc -tags="rpm_crashtraceback ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '-Wl,-z,relro -Wl,-z,now -specs=/usr/lib/rpm/redhat/redhat-hardened-ld '" -a -v -x %{?**};
+%define gogenerate(o:) go generate %{?**};
 
 %global provider github
 %global provider_tld com
 %global project containers
 %global repo libpod
-# https://github.com/projectatomic/libpod
-%global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
-%global import_path %{provider_prefix}
+# https://github.com/containers/libpod
+%global import_path %{provider}.%{provider_tld}/%{project}/%{repo}
 %global git_podman https://%{provider}.%{provider_tld}/%{project}/%{repo}
-%global commit 14fdcd0dedaec2fa89ccb58840e297ecb98cc617
+%global commit b3f10c8be229bcc58c1673b0431285fd5fce1293
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
 
-%global import_path_conmon github.com/kubernetes-sigs/cri-o
+%global import_path_conmon github.com/containers/conmon
 %global git_conmon https://%{import_path_conmon}
-%global commit_conmon 9b1f0a08285a7f74b21cc9b6bfd98a48905a7ba2
+%global commit_conmon 8455ce1ef385120deb827d0f0588c04357bad4c4
 %global shortcommit_conmon %(c=%{commit_conmon}; echo ${c:0:7})
 
 Name: podman
-Version: 1.3.2
-Release: 1.git%{shortcommit}%{?dist}
+Version: 1.4.4
+Release: 2%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
-URL: %{git_podman}
+URL: https://%{name}.io
 Source0: %{git_podman}/archive/%{commit}/%{repo}-%{shortcommit}.tar.gz
-Source1: %{git_conmon}/archive/%{commit_conmon}/cri-o-%{shortcommit_conmon}.tar.gz
-
-# e.g. el6 has ppc64 arch without gcc-go, so EA tag is required
-#ExclusiveArch:  %%{?go_arches:%%{go_arches}}%%{!?go_arches:%%{ix86} x86_64 aarch64 %%{arm}}
-ExclusiveArch: aarch64 %{arm} ppc64le s390x x86_64 %{ix86}
+Source1: %{git_conmon}/archive/%{commit_conmon}/conmon-%{shortcommit_conmon}.tar.gz
+Patch0: bz1728242-1.patch
+Patch1: bz1728242-2.patch
+ExclusiveArch: aarch64 ppc64le s390x x86_64
 # If go_compiler is not set to 1, there is no virtual provide. Use golang instead.
-%if 0%{?fedora}
+%if 0%{?fedora} || 0%{?centos}
 BuildRequires: %{?go_compiler:compiler(go-compiler)}%{!?go_compiler:golang}
 BuildRequires: make
 %else
@@ -65,11 +64,10 @@ Requires: runc
 Requires: skopeo-containers >= 0.1.29-3
 # can't use default conmon right now, so we ship our own
 #Requires:       conmon
-Requires: containernetworking-plugins >= 0.7.0-101
+Requires: containernetworking-plugins >= 0.8.1-1
 Requires: iptables
 Requires: atomic-registries >= 1.22.1-3
 Requires: container-selinux
-
 # vendored libraries
 # awk '{print "Provides: bundled(golang("$1")) = "$2}' vendor.conf | sort
 # [thanks to Carl George <carl@george.computer> for containerd.spec]
@@ -197,9 +195,8 @@ pages and %{name}.
 %prep
 %autosetup -Sgit -n %{repo}-%{commit}
 mv pkg/hooks/README.md pkg/hooks/README-hooks.md
-sed -i '/bin\/podman-remote/d' Makefile
 
-# untar cri-o
+# untar conmon
 tar zxf %{SOURCE1}
 
 %build
@@ -211,25 +208,17 @@ popd
 ln -s vendor src
 
 export GOPATH=$(pwd):$(pwd)/_build
-export BUILDTAGS="selinux seccomp exclude_graphdriver_devicemapper $(hack/btrfs_installed_tag.sh) $(hack/btrfs_tag.sh) $(hack/libdm_tag.sh) containers_image_ostree_stub"
-# no varlink in rhel7
-#%%gogenerate $(pwd)/cmd/%%{name}/varlink/...
+
+#%%gogenerate ./cmd/%%{name}/varlink/...
+
+export GO111MODULE=off
+export BUILDTAGS="systemd selinux seccomp exclude_graphdriver_devicemapper $(hack/btrfs_installed_tag.sh) $(hack/btrfs_tag.sh) $(hack/libdm_tag.sh) containers_image_ostree_stub"
 %gobuild -o bin/%{name} %{import_path}/cmd/%{name}
+
 make docs
 
 # build conmon
-pushd cri-o-%{commit_conmon}
-mkdir _output
-pushd _output
-mkdir -p src/%{provider}.%{provider_tld}/{kubernetes-sigs,opencontainers}
-ln -s $(dirs +1 -l) src/%{import_path_conmon}
-popd
-
-ln -s vendor src
-export GOPATH=$(pwd)/_output:$(pwd)
-export BUILDTAGS="selinux seccomp $(hack/btrfs_installed_tag.sh) $(hack/btrfs_tag.sh) containers_image_ostree_stub"
-%gobuild -o bin/crio-config %{import_path_conmon}/cmd/crio-config
-cd conmon && ../bin/crio-config
+pushd conmon-%{commit_conmon}
 %{__make} all
 popd
 
@@ -248,8 +237,9 @@ install -dp %{buildroot}%{_datadir}/containers
 install -p -m 644 %{repo}.conf %{buildroot}%{_datadir}/containers
 
 # install conmon
-install -dp %{buildroot}%{_libexecdir}/%{name}
-install -p -m 755 cri-o-%{commit_conmon}/bin/conmon %{buildroot}%{_libexecdir}/%{name}
+pushd conmon-%{commit_conmon}
+%{__make} LIBEXECDIR=%{buildroot}%{_libexecdir} install.%{name}
+popd
 
 rm -rf %{buildroot}/src/github.com
 
@@ -282,10 +272,11 @@ exit 0
 %license LICENSE
 %doc README.md CONTRIBUTING.md pkg/hooks/README-hooks.md install.md code-of-conduct.md transfer.md
 %{_bindir}/%{name}
-%{_mandir}/man1/%{name}*.1*
-%{_mandir}/man5/*.5*
 %{_datadir}/bash-completion/completions/*
 %{_datadir}/zsh/site-functions/_%{name}
+%{_mandir}/man1/%{name}*.1*
+%{_mandir}/man5/*.5*
+%dir %{_libexecdir}/%{name}
 %{_libexecdir}/%{name}/conmon
 %config(noreplace) %{_sysconfdir}/cni/net.d/87-%{name}-bridge.conflist
 %{_datadir}/containers/%{repo}.conf
@@ -296,6 +287,26 @@ exit 0
 %{_mandir}/man1/docker*.1*
 
 %changelog
+* Tue Jul 23 2019 Lokesh Mandvekar <lsm5@redhat.com> - 1.4.4-2
+- Resolves: #1728242
+
+* Thu Jul 04 2019 Lokesh Mandvekar <lsm5@redhat.com> - 1.4.4-1
+- bump to v1.4.4
+
+* Thu Jun 27 2019 Lokesh Mandvekar <lsm5@redhat.com> - 1.4.3-1
+- bump to v1.4.3
+
+* Tue Jun 25 2019 Lokesh Mandvekar <lsm5@redhat.com> - 1.4.1-1
+- bump to v1.4.1
+- bump conmon to v0.3.0
+
+* Sat Jun 08 2019 Lokesh Mandvekar <lsm5@redhat.com> - 1.4.0-2
+- build only supported arches
+
+* Sat Jun 08 2019 Lokesh Mandvekar <lsm5@redhat.com> - 1.4.0-1
+- rebase to v1.4.0
+- use conmon v0.2.0
+
 * Wed May 29 2019 Lokesh Mandvekar <lsm5@redhat.com> - 1.3.2-1.git14fdcd0
 - Resolves: #1714700
 - bump to v1.3.2
