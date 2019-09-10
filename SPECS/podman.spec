@@ -26,7 +26,7 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback no_openssl ${BUIL
 %global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
 %global import_path %{provider_prefix}
 %global git_podman https://%{provider}.%{provider_tld}/%{project}/%{repo}
-%global commit 9d78c0c6f4333fe1ffab967375a9ff37ce777b14
+%global commit f60417506b0bd363749b0d32d6ffaced763c71be
 %global shortcommit %(c=%{commit}; echo ${c:0:7})
 
 %global import_path_conmon github.com/kubernetes-sigs/cri-o
@@ -35,7 +35,7 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback no_openssl ${BUIL
 %global shortcommit_conmon %(c=%{commit_conmon}; echo ${c:0:7})
 
 Name: podman
-Version: 1.0.3
+Version: 1.0.5
 Release: 1.git%{shortcommit}%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
@@ -280,6 +280,10 @@ export GOPATH=%{buildroot}/%{gopath}:$(pwd)/vendor:%{gopath}
 %{_mandir}/man1/docker*.1*
 
 %changelog
+* Mon Aug 19 2019 Jindrich Novy <jnovy@redhat.com> - 1.0.5-1.gitf604175
+- Resolves: #1741110
+- bump to v1.0.5
+
 * Fri Jul 19 2019 Lokesh Mandvekar <lsm5@redhat.com> - 1.0.3-1.git9d78c0c
 - Resolves: #1731270
 - bump to v1.0.3
