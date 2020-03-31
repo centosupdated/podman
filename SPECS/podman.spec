@@ -1,52 +1,68 @@
 %global with_debug 1
 %global with_check 0
 
+%bcond_without varlink
 %if 0%{?with_debug}
 %global _find_debuginfo_dwz_opts %{nil}
 %global _dwz_low_mem_die_limit 0
 %else
-%global debug_package %{nil}
+%global debug_package   %{nil}
 %endif
 
-%define gobuild(o:) go build -buildmode pie -compiler gc -tags="rpm_crashtraceback ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '-Wl,-z,relro -Wl,-z,now -specs=/usr/lib/rpm/redhat/redhat-hardened-ld '" -a -v -x %{?**};
-%define gogenerate(o:) go generate %{?**};
+%if 0%{?rhel} <= 7 && ! 0%{?fedora}
+%define gobuild(o:) scl enable go-toolset-1.12 -- go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -compressdwarf=false -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '%__global_ldflags'" -a -v -x %{?**};
+%define gogenerate(o:) scl enable go-toolset-1.12 -- go generate %{?**};
+%else
+%define gobuild(o:) go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -compressdwarf=false -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '%__global_ldflags'" -a -v -x %{?**};
+%global gogenerate go generate
+%endif
 
 %global provider github
 %global provider_tld com
 %global project containers
 %global repo libpod
 # https://github.com/containers/libpod
-%global import_path %{provider}.%{provider_tld}/%{project}/%{repo}
-%global git_podman https://%{provider}.%{provider_tld}/%{project}/%{repo}
-%global commit b3f10c8be229bcc58c1673b0431285fd5fce1293
-%global shortcommit %(c=%{commit}; echo ${c:0:7})
-
-%global import_path_conmon github.com/containers/conmon
-%global git_conmon https://%{import_path_conmon}
-%global commit_conmon 8455ce1ef385120deb827d0f0588c04357bad4c4
-%global shortcommit_conmon %(c=%{commit_conmon}; echo ${c:0:7})
+%global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
+%global import_path %{provider_prefix}
+%global git0 https://%{provider}.%{provider_tld}/%{project}/%{repo}
+%global commit0 5cc92849f7fc9dd734ca2fd8f3ae8830b9a7eb26
+%global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 
 Name: podman
-Version: 1.4.4
-Release: 4%{?dist}
+Version: 1.6.4
+Release: 16%{?dist}
 Summary: Manage Pods, Containers and Container Images
+ExcludeArch: %{ix86} s390 ppc ppc64
 License: ASL 2.0
-URL: https://%{name}.io
-Source0: %{git_podman}/archive/%{commit}/%{repo}-%{shortcommit}.tar.gz
-Source1: %{git_conmon}/archive/%{commit_conmon}/conmon-%{shortcommit_conmon}.tar.gz
-Patch0: bz1728242-1.patch
-Patch1: bz1728242-2.patch
-ExclusiveArch: aarch64 ppc64le s390x x86_64 %{ix86} %{arm}
-# If go_compiler is not set to 1, there is no virtual provide. Use golang instead.
-%if 0%{?fedora}
-BuildRequires: %{?go_compiler:compiler(go-compiler)}%{!?go_compiler:golang}
-BuildRequires: make
+URL: https://%{name}.io/
+Source0: %{git0}/archive/%{commit0}/%{repo}-%{shortcommit0}.tar.gz
+Patch0: podman-1792243.patch
+Patch1: https://patch-diff.githubusercontent.com/raw/containers/libpod/pull/5085.patch
+Patch2: podman-CVE-2020-1726.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1784950
+# backported:  https://patch-diff.githubusercontent.com/raw/containers/buildah/pull/2031.patch
+Patch3: podman-1784950.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1805212
+# backported:  https://github.com/containers/libpod/pull/5348/commits/6c97e0d5c140d587e5477d478159e91b8adcfd15.patch
+Patch4: podman-1805212.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1807379
+# patch:       https://github.com/containers/libpod/pull/4818.patch
+Patch5: podman-1807379.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1775647
+# patch:       https://patch-diff.githubusercontent.com/raw/containers/libpod/pull/4493.patch
+Patch6: podman-1775647.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1807310
+# patch:       https://github.com/containers/libpod/pull/5349.patch
+Patch7: podman-1807310.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-1702
+# patch:       https://patch-diff.githubusercontent.com/raw/containers/libpod/pull/5096.patch
+Patch8: podman-CVE-2020-1702.patch
+Provides: %{name}-manpages = %{version}-%{release}
+Obsoletes: %{name}-manpages < %{version}-%{release}
+%if 0%{?rhel} <= 7 && ! 0%{?fedora}
+BuildRequires: go-toolset-1.12
 %else
-BuildRequires: go-toolset-1.10
-#BuildRequires: openssl-devel
-%endif #fedora
-%if 0%{?fedora} || 0%{?rhel} <= 7
-BuildRequires: btrfs-progs-devel
+BuildRequires: golang >= 1.12.12-4
 %endif
 BuildRequires: glib2-devel
 BuildRequires: glibc-devel
@@ -58,147 +74,183 @@ BuildRequires: libassuan-devel
 BuildRequires: libgpg-error-devel
 BuildRequires: libseccomp-devel
 BuildRequires: libselinux-devel
+BuildRequires: ostree-devel
 BuildRequires: pkgconfig
+BuildRequires: make
+BuildRequires: systemd
 BuildRequires: systemd-devel
-Requires: runc
-Requires: skopeo-containers >= 0.1.29-3
-# can't use default conmon right now, so we ship our own
-#Requires:       conmon
+Requires: containers-common >= 0.1.29-3
 Requires: containernetworking-plugins >= 0.8.1-1
 Requires: iptables
+Requires: nftables
+Requires: libseccomp
+Requires: conmon
 Requires: container-selinux
+Requires: slirp4netns >= 0.4.0-1
+Requires: runc >= 1.0.0-57
+Requires: fuse-overlayfs
+
 # vendored libraries
 # awk '{print "Provides: bundled(golang("$1")) = "$2}' vendor.conf | sort
 # [thanks to Carl George <carl@george.computer> for containerd.spec]
-Provides: bundled(golang(github.com/asaskevich/govalidator)) = v6
 Provides: bundled(golang(github.com/Azure/go-ansiterm)) = 19f72df4d05d31cbe1c56bfc8045c96babff6c7e
-Provides: bundled(golang(github.com/beorn7/perks)) = 3ac7bf7a47d159a033b107610db8a1b6575507a4
 Provides: bundled(golang(github.com/blang/semver)) = v3.5.0
+Provides: bundled(golang(github.com/boltdb/bolt)) = master
 Provides: bundled(golang(github.com/buger/goterm)) = 2f8dfbc7dbbff5dd1d391ed91482c24df243b2d3
 Provides: bundled(golang(github.com/BurntSushi/toml)) = v0.2.0
-Provides: bundled(golang(github.com/containerd/cgroups)) = 7a5fdd8330119dc70d850260db8f3594d89d6943
+Provides: bundled(golang(github.com/containerd/cgroups)) = 58556f5ad8448d99a6f7bea69ea4bdb7747cfeb0
 Provides: bundled(golang(github.com/containerd/continuity)) = master
-Provides: bundled(golang(github.com/containernetworking/cni)) = v0.4.0
-Provides: bundled(golang(github.com/containers/image)) = b129a8413fd1e8c53379acbbacfc7b667070ae50
-Provides: bundled(golang(github.com/containers/storage)) = 1e5ce40cdb84ab66e26186435b1273e04b879fef
+#Provides: bundled(golang(github.com/containernetworking/cni)) = v0.7.0-alpha1
+Provides: bundled(golang(github.com/containernetworking/plugins)) = 1562a1e60ed101aacc5e08ed9dbeba8e9f3d4ec1
+Provides: bundled(golang(github.com/containers/image)) = 85d7559d44fd71f30e46e43d809bfbf88d11d916
+Provides: bundled(golang(github.com/containers/psgo)) = 5dde6da0bc8831b35243a847625bcf18183bd1ee
+Provides: bundled(golang(github.com/containers/storage)) = 243c4cd616afdf06b4a975f18c4db083d26b1641
+Provides: bundled(golang(github.com/coreos/go-iptables)) = 25d087f3cffd9aedc0c2b7eff25f23cbf3c20fe1
 Provides: bundled(golang(github.com/coreos/go-systemd)) = v14
+Provides: bundled(golang(github.com/cri-o/ocicni)) = master
 Provides: bundled(golang(github.com/cyphar/filepath-securejoin)) = v0.2.1
 Provides: bundled(golang(github.com/davecgh/go-spew)) = v1.1.0
-Provides: bundled(golang(github.com/dgrijalva/jwt-go)) = v3.0.0
 Provides: bundled(golang(github.com/docker/distribution)) = 7a8efe719e55bbfaff7bc5718cdf0ed51ca821df
-Provides: bundled(golang(github.com/docker/docker)) = ce452fb72ffcdb7605ce98bde9302238f47c63c5
+Provides: bundled(golang(github.com/docker/docker)) = 86f080cff0914e9694068ed78d503701667c4c00
 Provides: bundled(golang(github.com/docker/docker-credential-helpers)) = d68f9aeca33f5fd3f08eeae5e9d175edf4e731d1
 Provides: bundled(golang(github.com/docker/go-connections)) = 3ede32e2033de7505e6500d6c868c2b9ed9f169d
 Provides: bundled(golang(github.com/docker/go-units)) = v0.3.2
 Provides: bundled(golang(github.com/docker/libtrust)) = aabc10ec26b754e797f9028f4589c5b7bd90dc20
 Provides: bundled(golang(github.com/docker/spdystream)) = ed496381df8283605c435b86d4fdd6f4f20b8c6e
-Provides: bundled(golang(github.com/emicklei/go-restful)) = ff4f55a206334ef123e4f79bbf348980da81ca46
-Provides: bundled(golang(github.com/emicklei/go-restful-swagger12)) = 1.0.1
-Provides: bundled(golang(github.com/exponent-io/jsonpath)) = d6023ce2651d8eafb5c75bb0c7167536102ec9f5
 Provides: bundled(golang(github.com/fatih/camelcase)) = f6a740d52f961c60348ebb109adde9f4635d7540
+Provides: bundled(golang(github.com/fsnotify/fsnotify)) = 7d7316ed6e1ed2de075aab8dfc76de5d158d66e1
+Provides: bundled(golang(github.com/fsouza/go-dockerclient)) = master
 Provides: bundled(golang(github.com/ghodss/yaml)) = 04f313413ffd65ce25f2541bfd2b2ceec5c0908c
 Provides: bundled(golang(github.com/godbus/dbus)) = a389bdde4dd695d414e47b755e95e72b7826432c
-Provides: bundled(golang(github.com/gogo/protobuf)) = v0.3
+Provides: bundled(golang(github.com/gogo/protobuf)) = c0656edd0d9eab7c66d1eb0c568f9039345796f7
 Provides: bundled(golang(github.com/golang/glog)) = 23def4e6c14b4da8ac2ed8007337bc5eb5007998
 Provides: bundled(golang(github.com/golang/groupcache)) = b710c8433bd175204919eb38776e944233235d03
-Provides: bundled(golang(github.com/golang/protobuf)) = 748d386b5c1ea99658fd69fe9f03991ce86a90c1
+Provides: bundled(golang(github.com/golang/protobuf)) = 4bd1920723d7b7c925de087aa32e2187708897f7
+Provides: bundled(golang(github.com/googleapis/gnostic)) = 0c5108395e2debce0d731cf0287ddf7242066aba
 Provides: bundled(golang(github.com/google/gofuzz)) = 44d81051d367757e1c7c6a5a86423ece9afcf63c
-Provides: bundled(golang(github.com/go-openapi/analysis)) = b44dc874b601d9e4e2f6e19140e794ba24bead3b
-Provides: bundled(golang(github.com/go-openapi/errors)) = d24ebc2075bad502fac3a8ae27aa6dd58e1952dc
-Provides: bundled(golang(github.com/go-openapi/jsonpointer)) = 779f45308c19820f1a69e9a4cd965f496e0da10f
-Provides: bundled(golang(github.com/go-openapi/jsonreference)) = 36d33bfe519efae5632669801b180bf1a245da3b
-Provides: bundled(golang(github.com/go-openapi/loads)) = 18441dfa706d924a39a030ee2c3b1d8d81917b38
-Provides: bundled(golang(github.com/go-openapi/spec)) = 6aced65f8501fe1217321abf0749d354824ba2ff
-Provides: bundled(golang(github.com/go-openapi/strfmt)) = 93a31ef21ac23f317792fff78f9539219dd74619
-Provides: bundled(golang(github.com/go-openapi/swag)) = 1d0bd113de87027671077d3c71eb3ac5d7dbba72
 Provides: bundled(golang(github.com/gorilla/context)) = v1.1
 Provides: bundled(golang(github.com/gorilla/mux)) = v1.3.0
 Provides: bundled(golang(github.com/hashicorp/errwrap)) = 7554cd9344cec97297fa6649b055a8c98c2a1e55
 Provides: bundled(golang(github.com/hashicorp/golang-lru)) = 0a025b7e63adc15a622f29b0b2c4c3848243bbf6
 Provides: bundled(golang(github.com/hashicorp/go-multierror)) = 83588e72410abfbe4df460eeb6f30841ae47d4c4
 Provides: bundled(golang(github.com/imdario/mergo)) = 0.2.2
-Provides: bundled(golang(github.com/juju/ratelimit)) = 5b9ff866471762aa2ab2dced63c9fb6f53921342
+Provides: bundled(golang(github.com/json-iterator/go)) = 1.0.0
 Provides: bundled(golang(github.com/kr/pty)) = v1.0.0
-Provides: bundled(golang(github.com/mailru/easyjson)) = 99e922cf9de1bc0ab38310c277cff32c2147e747
+Provides: bundled(golang(github.com/mailru/easyjson)) = 03f2033d19d5860aef995fe360ac7d395cd8ce65
 Provides: bundled(golang(github.com/mattn/go-runewidth)) = v0.0.1
-Provides: bundled(golang(github.com/matttproud/golang_protobuf_extensions)) = fc2b8d3a73c4867e51861bbdd5ae3c1f0869dd6a
 Provides: bundled(golang(github.com/Microsoft/go-winio)) = 78439966b38d69bf38227fbf57ac8a6fee70f69a
 Provides: bundled(golang(github.com/Microsoft/hcsshim)) = 43f9725307998e09f2e3816c2c0c36dc98f0c982
 Provides: bundled(golang(github.com/mistifyio/go-zfs)) = v2.1.1
-Provides: bundled(golang(github.com/mitchellh/mapstructure)) = d0303fe809921458f417bcf828397a65db30a7e4
+Provides: bundled(golang(github.com/mrunalp/fileutils)) = master
 Provides: bundled(golang(github.com/mtrmac/gpgme)) = b2432428689ca58c2b8e8dea9449d3295cf96fc9
-Provides: bundled(golang(github.com/opencontainers/go-digest)) = v1.0.0-rc0
+Provides: bundled(golang(github.com/Nvveen/Gotty)) = master
+#Provides: bundled(golang(github.com/opencontainers/go-digest)) = v1.0.0-rc0
 Provides: bundled(golang(github.com/opencontainers/image-spec)) = v1.0.0
-Provides: bundled(golang(github.com/opencontainers/runc)) = 6e15bc3f92fd4c58b3285e8f27eaeb6b22d62920
-Provides: bundled(golang(github.com/opencontainers/runtime-spec)) = v1.0.0
-Provides: bundled(golang(github.com/opencontainers/runtime-tools)) = 625e2322645b151a7cbb93a8b42920933e72167f
-Provides: bundled(golang(github.com/opencontainers/selinux)) = b29023b86e4a69d1b46b7e7b4e2b6fda03f0b9cd
+Provides: bundled(golang(github.com/opencontainers/runc)) = b4e2ecb452d9ee4381137cc0a7e6715b96bed6de
+Provides: bundled(golang(github.com/opencontainers/runtime-spec)) = d810dbc60d8c5aeeb3d054bd1132fab2121968ce
+Provides: bundled(golang(github.com/opencontainers/runtime-tools)) = master
+Provides: bundled(golang(github.com/opencontainers/selinux)) = b6fa367ed7f534f9ba25391cc2d467085dbb445a
+Provides: bundled(golang(github.com/openshift/imagebuilder)) = master
 Provides: bundled(golang(github.com/ostreedev/ostree-go)) = master
 Provides: bundled(golang(github.com/pkg/errors)) = v0.8.0
 Provides: bundled(golang(github.com/pmezard/go-difflib)) = 792786c7400a136282c1664665ae0a8db921c6c2
 Provides: bundled(golang(github.com/pquerna/ffjson)) = d49c2bc1aa135aad0c6f4fc2056623ec78f5d5ac
-Provides: bundled(golang(github.com/prometheus/client_golang)) = e7e903064f5e9eb5da98208bae10b475d4db0f8c
-Provides: bundled(golang(github.com/prometheus/client_model)) = fa8ad6fec33561be4280a8f0514318c79d7f6cb6
-Provides: bundled(golang(github.com/prometheus/common)) = 13ba4ddd0caa9c28ca7b7bffe1dfa9ed8d5ef207
-Provides: bundled(golang(github.com/prometheus/procfs)) = 65c1f6f8f0fc1e2185eb9863a3bc751496404259
-Provides: bundled(golang(github.com/PuerkitoBio/purell)) = v1.1.0
-Provides: bundled(golang(github.com/PuerkitoBio/urlesc)) = 5bd2802263f21d8788851d5305584c82a5c75d7e
-Provides: bundled(golang(github.com/renstrom/dedent)) = v1.0.0
+Provides: bundled(golang(github.com/projectatomic/buildah)) = af5bbde0180026ae87b7fc81c2dc124aa73ec959
+Provides: bundled(golang(github.com/seccomp/containers-golang)) = master
 Provides: bundled(golang(github.com/seccomp/libseccomp-golang)) = v0.9.0
 Provides: bundled(golang(github.com/sirupsen/logrus)) = v1.0.0
 Provides: bundled(golang(github.com/spf13/pflag)) = 9ff6c6923cfffbcd502984b8e0c80539a94968b7
 Provides: bundled(golang(github.com/stretchr/testify)) = 4d4bfba8f1d1027c4fdbe371823030df51419987
 Provides: bundled(golang(github.com/syndtr/gocapability)) = e7cb7fa329f456b3855136a2642b197bad7366ba
 Provides: bundled(golang(github.com/tchap/go-patricia)) = v2.2.6
-Provides: bundled(golang(github.com/ugorji/go)) = d23841a297e5489e787e72fceffabf9d2994b52a
-Provides: bundled(golang(github.com/urfave/cli)) = 39908eb08fee7c10d842622a114a5c133fb0a3c6
+Provides: bundled(golang(github.com/ulikunitz/xz)) = v0.5.4
+Provides: bundled(golang(github.com/ulule/deepcopier)) = master
+Provides: bundled(golang(github.com/urfave/cli)) = 934abfb2f102315b5794e15ebc7949e4ca253920
+Provides: bundled(golang(github.com/varlink/go)) = master
 Provides: bundled(golang(github.com/vbatts/tar-split)) = v0.10.2
 Provides: bundled(golang(github.com/vishvananda/netlink)) = master
 Provides: bundled(golang(github.com/vishvananda/netns)) = master
 Provides: bundled(golang(github.com/xeipuuv/gojsonpointer)) = master
 Provides: bundled(golang(github.com/xeipuuv/gojsonreference)) = master
 Provides: bundled(golang(github.com/xeipuuv/gojsonschema)) = master
-Provides: bundled(golang(golang.org/x/crypto)) = 3fbbcd23f1cb824e69491a5930cfeff09b12f4d2
+Provides: bundled(golang(golang.org/x/crypto)) = 81e90905daefcd6fd217b62423c0908922eadb30
 Provides: bundled(golang(golang.org/x/net)) = c427ad74c6d7a814201695e9ffde0c5d400a7674
-Provides: bundled(golang(golang.org/x/sys)) = 9aade4d3a3b7e6d876cd3823ad20ec45fc035402
+Provides: bundled(golang(golang.org/x/sys)) = master
 Provides: bundled(golang(golang.org/x/text)) = f72d8390a633d5dfb0cc84043294db9f6c935756
+Provides: bundled(golang(golang.org/x/time)) = f51c12702a4d776e4c1fa9b0fabab841babae631
 Provides: bundled(golang(google.golang.org/grpc)) = v1.0.4
 Provides: bundled(golang(gopkg.in/cheggaaa/pb.v1)) = v1.0.7
 Provides: bundled(golang(gopkg.in/inf.v0)) = v0.9.0
 Provides: bundled(golang(gopkg.in/mgo.v2)) = v2
+Provides: bundled(golang(gopkg.in/square/go-jose.v2)) = v2.1.3
 Provides: bundled(golang(gopkg.in/yaml.v2)) = v2
+Provides: bundled(golang(k8s.io/api)) = 5ce4aa0bf2f097f6021127b3d879eeda82026be8
+Provides: bundled(golang(k8s.io/apiextensions-apiserver)) = 1b31e26d82f1ec2e945c560790e98f34bb5f2e63
+Provides: bundled(golang(k8s.io/apimachinery)) = 616b23029fa3dc3e0ccefd47963f5651a6543d94
+Provides: bundled(golang(k8s.io/apiserver)) = 4d1163080139f1f9094baf8a3a6099e85e1867f6
+Provides: bundled(golang(k8s.io/client-go)) = 7cd1d3291b7d9b1e2d54d4b69eb65995eaf8888e
+Provides: bundled(golang(k8s.io/kube-openapi)) = 275e2ce91dec4c05a4094a7b1daee5560b555ac9
+Provides: bundled(golang(k8s.io/utils)) = 258e2a2fa64568210fbd6267cf1d8fd87c3cb86e
 
 %description
+%{name} (Pod Manager) is a fully featured container engine that is a simple daemonless tool.  %{name} provides a Docker-CLI comparable command line that eases the transition from other container engines and allows the management of pods, containers and images.  Simply put: alias docker=%{name}.  Most %{name} commands can be run as a regular user, without requiring additional privileges.
+
+%{name} uses Buildah(1) internally to create container images. Both tools share image (not container) storage, hence each can use or manipulate images (but not containers) created by the other.
+
 %{summary}
-libpod provides a library for applications looking to use
-the Container Pod concept popularized by Kubernetes.
+%{repo} Simple management tool for pods, containers and images
 
 %package docker
-Summary: Emulate Docker CLI using podman
+Summary: Emulate Docker CLI using %{name}
 BuildArch: noarch
 Requires: %{name} = %{version}-%{release}
 Conflicts: docker
 Conflicts: docker-latest
 Conflicts: docker-ce
 Conflicts: docker-ee
-Conflicts: docker-common
+Conflicts: moby-engine
 
 %description docker
 This package installs a script named docker that emulates the Docker CLI by
-executing %{name} commands, it also creates links between all Docker CLI man
+executes %{name} commands, it also creates links between all Docker CLI man
 pages and %{name}.
 
-# Go Toolset
-%{?enable_gotoolset110}
+%package remote
+Summary: (Experimental) Remote client for managing %{name} containers
+
+%description remote
+Remote client for managing %{name} containers.
+
+This experimental remote client is under heavy development. Please do not
+run %{name}-remote in production.
+
+%{name}-remote uses the varlink connection to connect to a %{name} client to
+manage pods, containers and container images. %{name}-remote supports ssh
+connections as well.
+
+%package tests
+Summary: Tests for %{name}
+Requires: %{name} = %{version}-%{release}
+#Requires: bats  (which RHEL8 doesn't have. If it ever does, un-comment this)
+Requires: jq
+
+%description tests
+%{summary}
+
+This package contains system tests for %{name}
 
 %prep
-%autosetup -Sgit -n %{repo}-%{commit}
+%autosetup -Sgit -n %{repo}-%{commit0}
+
+sed -i 's/install.bin: podman/install.bin:/' Makefile
+sed -i 's/install.man: docs/install.man:/' Makefile
+sed -i 's/install.remote: podman-remote/install.remote:/' Makefile
 mv pkg/hooks/README.md pkg/hooks/README-hooks.md
 
-# untar conmon
-tar zxf %{SOURCE1}
-
 %build
+export GO111MODULE=off
+export GOPATH=$(pwd):$(pwd)/_build
+
 mkdir -p $(pwd)/_build
 pushd $(pwd)/_build
 mkdir -p src/%{provider}.%{provider_tld}/%{project}
@@ -206,48 +258,59 @@ ln -s ../../../../ src/%{import_path}
 popd
 ln -s vendor src
 
-export GOPATH=$(pwd):$(pwd)/_build
+rm -rf vendor/github.com/containers/storage/drivers/register/register_btrfs.go
+%gogenerate ./cmd/%{name}/varlink/...
 
-#%%gogenerate ./cmd/%%{name}/varlink/...
-
-export GO111MODULE=off
-export BUILDTAGS="systemd selinux seccomp exclude_graphdriver_devicemapper $(hack/btrfs_installed_tag.sh) $(hack/btrfs_tag.sh) $(hack/libdm_tag.sh) containers_image_ostree_stub"
+# build %%{name}
+export BUILDTAGS="varlink systemd selinux seccomp btrfs_noversion exclude_graphdriver_devicemapper $(hack/libdm_tag.sh)"
 %gobuild -o bin/%{name} %{import_path}/cmd/%{name}
 
-make docs
+# build %%{name}-remote
+export BUILDTAGS="remoteclient $BUILDTAGS"
+%gobuild -o bin/%{name}-remote %{import_path}/cmd/%{name}
 
-# build conmon
-pushd conmon-%{commit_conmon}
-%{__make} all
-popd
+%{__make} docs
+./docs/dckrman.sh ./docs/build/man/*
 
 %install
-%{__make} GOPATH=%{buildroot} PREFIX=%{buildroot}%{_usr} ETCDIR=%{buildroot}%{_sysconfdir} \
-      SYSTEMDDIR=%{buildroot}%{_unitdir} MANDIR=%{buildroot}%{_mandir} \
+install -dp %{buildroot}%{_unitdir}
+PODMAN_VERSION=%{version} %{__make} PREFIX=%{buildroot}%{_prefix} ETCDIR=%{buildroot}%{_sysconfdir} \
         install.bin \
+        install.remote \
         install.man \
         install.cni \
-        install.docker \
         install.systemd \
         install.completions
 
 # install libpod.conf
 install -dp %{buildroot}%{_datadir}/containers
-install -p -m 644 %{repo}.conf %{buildroot}%{_datadir}/containers
+install -m 644 %{repo}.conf %{buildroot}%{_datadir}/containers
 
-# install conmon
-pushd conmon-%{commit_conmon}
-%{__make} LIBEXECDIR=%{buildroot}%{_libexecdir} install.%{name}
-popd
+# install docker-docs
+install -dp %{buildroot}%{_mandir}/man1
+install -m 644 docs/build/man/docker*.1 -t %{buildroot}%{_mandir}/man1
 
-rm -rf %{buildroot}/src/github.com
+# install docker symlink
+install -m 755 docker %{buildroot}%{_bindir}
 
-#https://bugzilla.redhat.com/show_bug.cgi?id=1657303 varlink not in rhel7
-rm -f %{buildroot}/%{_unitdir}/io.%{name}.service %{buildroot}/%{_unitdir}/io.%{name}.socket
+# install test stuff
+ln -s ./ ./vendor/src # ./vendor/src -> ./vendor
+install -d -p %{buildroot}/%{_datadir}/%{name}/test/system
+cp -pav test/system %{buildroot}/%{_datadir}/%{name}/test/
+
+# do not include docker and podman-remote man pages in main package
+for file in `find %{buildroot}%{_mandir}/man[15] -type f | sed "s,%{buildroot},," | grep -v -e remote -e docker`; do
+    echo "$file*" >> podman.file-list
+done
 
 %check
 %if 0%{?with_check}
+# Since we aren't packaging up the vendor directory we need to link
+# back to it somehow. Hack it up so that we can add the vendor
+# directory from BUILD dir as a gopath to be searched when executing
+# tests from the BUILDROOT dir.
 ln -s ./ ./vendor/src # ./vendor/src -> ./vendor
+
 export GOPATH=%{buildroot}/%{gopath}:$(pwd)/vendor:%{gopath}
 
 %if ! 0%{?gotest:1}
@@ -267,25 +330,100 @@ exit 0
 #define license tag if not already defined
 %{!?_licensedir:%global license %doc}
 
-%files
+%files -f podman.file-list
 %license LICENSE
 %doc README.md CONTRIBUTING.md pkg/hooks/README-hooks.md install.md code-of-conduct.md transfer.md
 %{_bindir}/%{name}
 %{_datadir}/bash-completion/completions/*
-%{_datadir}/zsh/site-functions/_%{name}
-%{_mandir}/man1/%{name}*.1*
-%{_mandir}/man5/*.5*
-%dir %{_libexecdir}/%{name}
-%{_libexecdir}/%{name}/conmon
+# By "owning" the site-functions dir, we don't need to Require zsh
+%{_datadir}/zsh/site-functions
+%{_datadir}/zsh/site-functions/*
 %config(noreplace) %{_sysconfdir}/cni/net.d/87-%{name}-bridge.conflist
 %{_datadir}/containers/%{repo}.conf
+%{_unitdir}/io.%{name}.service
+%{_unitdir}/io.%{name}.socket
+%{_userunitdir}/io.%{name}.service
+%{_userunitdir}/io.%{name}.socket
+
 %{_usr}/lib/tmpfiles.d/%{name}.conf
 
 %files docker
 %{_bindir}/docker
 %{_mandir}/man1/docker*.1*
 
+%files remote
+%{_bindir}/%{name}-remote
+%{_mandir}/man1/%{name}-remote*.1*
+
+%files tests
+%license LICENSE
+%{_datadir}/%{name}/test
+
 %changelog
+* Wed Mar 25 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-16
+- use the full PR 5348 to fix "no route to host from inside container"
+- Resolves: #1806895
+
+* Tue Mar 17 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-15
+- update fix for "podman (1.6.4) rhel 8.1 no route to host from inside container"
+- Resolves: #1806895
+
+* Mon Mar 16 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-14
+- fix "CVE-2020-1702 podman: containers/image: Container images read entire image manifest into memory"
+- Resolves: #1810614
+
+* Sat Feb 29 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-13
+- fix "[FJ8.2 Bug]: [REG]The "--group-add" option of "podman create" doesn't function."
+- Resolves: #1808702
+
+* Wed Feb 26 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-12
+- fix "Podman can't reuse a container name, even if the container that was using it is no longer around"
+- Resolves: #1807437
+
+* Wed Feb 26 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-11
+- fix "podman exec does not reads from stdin"
+- Resolves: #1807586
+
+* Tue Feb 25 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-10
+- fix "podman (1.6.4) rhel 8.1 no route to host from inside container"
+- Resolves: #1806895
+
+* Wed Feb 19 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-9
+- fix "Podman support for FIPS Mode requires a bind mount inside the container"
+- Resolves: #1804189
+
+* Thu Feb 13 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-8
+- Fix CVE-2020-1726
+- Resolves: #1801825
+
+* Fri Feb 07 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-7
+- allow colon be present in tarball name (#1797599)
+
+* Fri Jan 24 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-6
+- resurrect s390x arch as kernel there now has the renameat2 syscall (#1773504)
+
+* Mon Jan 20 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-5
+- Fix thread safety of gpgme (#1792243)
+
+* Wed Jan 15 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-4
+- temporary disable s390x arch due to #1773504 causing fuse-overlayfs
+  failing to build - podman requires it
+
+* Tue Jan 14 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-3
+- drop libvarlink and hard libseccomp deps: we don't have these in RHEL7.8
+
+* Wed Jan 08 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-2
+- merge podman-manpages with podman package and put man pages for
+  podman-remote to its dedicated subpackage
+Resolves: #1788549
+
+* Thu Dec 12 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.4-1
+- update to 1.6.4
+- split podman and conmon packages
+
+* Thu Sep 12 2019 Jindrich Novy <jnovy@redhat.com> - 1.4.4-5
+- Fix CVE-2019-10214.
+
 * Wed Aug 14 2019 Lokesh Mandvekar <lsm5@redhat.com> - 1.4.4-4
 - Resolves: #1741264 - remove unnecessary dep on atomic-registries
 
