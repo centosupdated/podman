@@ -29,12 +29,18 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 Name: podman
 Version: 1.6.4
-Release: 2%{?dist}
+Release: 4%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
 URL: https://%{name}.io/
 Source0: %{git0}/archive/%{commit0}/%{repo}-%{shortcommit0}.tar.gz
 Patch0: https://patch-diff.githubusercontent.com/raw/containers/storage/pull/497.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1784950
+# backported:  https://patch-diff.githubusercontent.com/raw/containers/buildah/pull/2031.patch
+Patch1: podman-1784950.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1805212
+# backported:  https://raw.githubusercontent.com/containers/libpod/master/cni/87-podman-bridge.conflist
+Patch2: podman-1805212.patch
 BuildRequires: golang >= 1.12.12-4
 BuildRequires: glib2-devel
 BuildRequires: glibc-devel
@@ -339,6 +345,14 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Thu Feb 27 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-4
+- fix "podman (1.6.4) rhel 8.1 no route to host from inside container"
+- Resolves: #1806900
+
+* Wed Feb 19 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-3
+- fix "Podman support for FIPS Mode requires a bind mount inside the container"
+- Resolves: #1804194
+
 * Fri Jan 03 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-2
 - apply fix for bug 1757845
 - Related: RHELPLAN-25138
