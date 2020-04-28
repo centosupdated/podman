@@ -29,18 +29,29 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 Name: podman
 Version: 1.6.4
-Release: 4%{?dist}
+Release: 10%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
 URL: https://%{name}.io/
 Source0: %{git0}/archive/%{commit0}/%{repo}-%{shortcommit0}.tar.gz
 Patch0: https://patch-diff.githubusercontent.com/raw/containers/storage/pull/497.patch
+# https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-1702
+# https://github.com/containers/libpod/pull/5096.patch
+Patch1: CVE-2020-1702-1801924.patch
 # related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1784950
 # backported:  https://patch-diff.githubusercontent.com/raw/containers/buildah/pull/2031.patch
-Patch1: podman-1784950.patch
+Patch2: podman-1784950.patch
+# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-1726
+# backported:  https://patch-diff.githubusercontent.com/raw/containers/libpod/pull/5168.patch
+Patch3: podman-CVE-2020-1726.patch
 # related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1805212
-# backported:  https://raw.githubusercontent.com/containers/libpod/master/cni/87-podman-bridge.conflist
-Patch2: podman-1805212.patch
+# backported:  https://github.com/containers/libpod/pull/5348.patch
+Patch4: podman-1805212.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1807310
+# patch:       https://github.com/containers/libpod/pull/5349.patch
+Patch5: podman-1807310.patch
+Provides: %{name}-manpages = %{version}-%{release}
+Obsoletes: %{name}-manpages < %{version}-%{release}
 BuildRequires: golang >= 1.12.12-4
 BuildRequires: glib2-devel
 BuildRequires: glibc-devel
@@ -63,7 +74,6 @@ Requires: iptables
 Requires: nftables
 Requires: libseccomp >= 2.4.1
 Requires: conmon
-Requires: %{name}-manpages = %{version}-%{release}
 Requires: container-selinux
 Requires: slirp4netns >= 0.4.0-1
 Requires: runc >= 1.0.0-57
@@ -195,13 +205,6 @@ This package installs a script named docker that emulates the Docker CLI by
 executes %{name} commands, it also creates links between all Docker CLI man
 pages and %{name}.
 
-%package manpages
-Summary: Man pages for the %{name} commands
-BuildArch: noarch
-
-%description manpages
-Man pages for the %{name} commands
-
 %package remote
 Summary: (Experimental) Remote client for managing %{name} containers
 
@@ -285,6 +288,11 @@ ln -s ./ ./vendor/src # ./vendor/src -> ./vendor
 install -d -p %{buildroot}/%{_datadir}/%{name}/test/system
 cp -pav test/system %{buildroot}/%{_datadir}/%{name}/test/
 
+# do not include docker and podman-remote man pages in main package
+for file in `find %{buildroot}%{_mandir}/man[15] -type f | sed "s,%{buildroot},," | grep -v -e remote -e docker`; do
+    echo "$file*" >> podman.file-list
+done
+
 %check
 %if 0%{?with_check}
 # Since we aren't packaging up the vendor directory we need to link
@@ -312,11 +320,10 @@ exit 0
 #define license tag if not already defined
 %{!?_licensedir:%global license %doc}
 
-%files
+%files -f podman.file-list
 %license LICENSE
 %doc README.md CONTRIBUTING.md pkg/hooks/README-hooks.md install.md code-of-conduct.md transfer.md
 %{_bindir}/%{name}
-%{_mandir}/man5/*.5*
 %{_datadir}/bash-completion/completions/*
 # By "owning" the site-functions dir, we don't need to Require zsh
 %{_datadir}/zsh/site-functions
@@ -327,68 +334,93 @@ exit 0
 %{_unitdir}/io.%{name}.socket
 %{_userunitdir}/io.%{name}.service
 %{_userunitdir}/io.%{name}.socket
-
 %{_usr}/lib/tmpfiles.d/%{name}.conf
 
 %files docker
 %{_bindir}/docker
 %{_mandir}/man1/docker*.1*
 
-%files manpages
-%{_mandir}/man1/%{name}*.1*
-
 %files remote
 %{_bindir}/%{name}-remote
+%{_mandir}/man1/%{name}-remote*.1*
 
 %files tests
 %license LICENSE
 %{_datadir}/%{name}/test
 
 %changelog
-* Thu Feb 27 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-4
-- fix "podman (1.6.4) rhel 8.1 no route to host from inside container"
-- Resolves: #1806900
+* Thu Mar 19 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-10
+- use the full PR 5348 to fix "no route to host from inside container"
+- Resolves: #1806901
 
-* Wed Feb 19 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-3
+* Fri Mar 06 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-9
+- update fix for "podman (1.6.4) rhel 8.1 no route to host from inside container"
+- Resolves: #1806901
+
+* Fri Mar 06 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-8
+- fix "[FJ8.2 Bug]: [REG]The "--group-add" option of "podman create" doesn't function."
+- Resolves: #1808707
+
+* Thu Feb 27 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-7
+- fix "podman (1.6.4) rhel 8.1 no route to host from inside container"
+- Resolves: #1806901
+
+* Fri Feb 21 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-6
+- fix CVE-2020-1726
+- Resolves: #1801571
+
+* Wed Feb 19 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-5
 - fix "Podman support for FIPS Mode requires a bind mount inside the container"
-- Resolves: #1804194
+- Resolves: #1804195
+
+* Mon Feb 17 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-4
+- fix CVE-2020-1702
+- Resolves: #1801924
+
+* Wed Jan 08 2020 Jindrich Novy <jnovy@redhat.com>
+- merge podman-manpages with podman package and put man pages for
+  podman-remote to its dedicated subpackage
+Resolves: #1788539
 
 * Fri Jan 03 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-2
-- apply fix for bug 1757845
-- Related: RHELPLAN-25138
+- apply fix for #1757845
+- Related: RHELPLAN-25139
 
 * Wed Dec 11 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.4-1
 - update to 1.6.4
-- Related: RHELPLAN-25138
+- Related: RHELPLAN-25139
 
-* Mon Dec 09 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.3-6
+* Sat Dec 07 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.3-6
 - remove BR: device-mapper-devel, minor spec file changes
-- Related: RHELPLAN-25138
+- Related: RHELPLAN-25139
 
-* Sat Dec 07 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.3-5
+* Tue Dec 03 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.3-5
 - Ensure volumes reacquire locks on state refresh (thanks Matt Heon)
-- Related: RHELPLAN-25138
+- Related: RHELPLAN-25139
 
 * Fri Nov 29 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.3-4
 - use the file events logger backend if systemd isn't available
   (thanks to Giuseppe Scrivano)
-- Related: RHELPLAN-25138
+- Related: RHELPLAN-25139
 
 * Thu Nov 21 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.3-3
 - require slirp4netns >= 0.4.0-1
-- Related: RHELPLAN-25138
+- Resolves: #1766774
 
 * Tue Nov 19 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.3-2
 - apply fix to not to fail gating tests:
   don't parse the config for cgroup-manager default
 - don't hang while on podman run --rm - bug 1767663
+- Related: RHELPLAN-25139
 
 * Mon Nov 18 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.3-1
 - update to podman 1.6.3
 - addresses CVE-2019-18466
+- Related: RHELPLAN-25139
 
 * Fri Nov 08 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.2-6
 - fix %%gobuild macro to not to ignore BUILDTAGS
+- Related: RHELPLAN-25139
 
 * Tue Nov 05 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.2-5
 - use btrfs_noversion to really disable BTRFS support
@@ -397,17 +429,21 @@ exit 0
   despite dm support being disabled (build scripting invokes
   pkg-config for devmapper which is shipped by the dm-devel
   package)
+- Related: RHELPLAN-25139
 
 * Mon Nov 04 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.2-4
 - disable BTRFS support
+- Related: RHELPLAN-25139
 
 * Mon Nov 04 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.2-3
 - split podman and conmon packages
 - drop BR: device-mapper-devel and update BRs in general
+- Related: RHELPLAN-25139
 
 * Fri Nov 01 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.2-2
 - drop oci-systemd-hook requirement
 - drop upstreamed CVE-2019-10214 patch
+- Related: RHELPLAN-25139
 
 * Tue Oct 29 2019 Jindrich Novy <jnovy@redhat.com> - 1.6.2-1
 - update to podman 1.6.2
