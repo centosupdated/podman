@@ -16,7 +16,7 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback no_openssl ${BUIL
 %bcond_without varlink
 %else
 %bcond_with varlink
-%endif # rhel8 and fedora varlink
+%endif
 
 %global provider github
 %global provider_tld com
@@ -42,7 +42,9 @@ License: ASL 2.0
 URL: %{git_podman}
 Source0: %{git_podman}/archive/%{commit}/%{repo}-%{shortcommit}.tar.gz
 Source1: %{git_conmon}/archive/%{commit_conmon}/cri-o-%{shortcommit_conmon}.tar.gz
-Patch0: podman-CVE-2019-10214.patch
+# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-10696
+# backported:  https://github.com/containers/buildah/commit/c61925b8936e93a5e900f91b653a846f7ea3a9ed.patch
+Patch0: podman-CVE-2020-10696.patch
 
 # e.g. el6 has ppc64 arch without gcc-go, so EA tag is required
 #ExclusiveArch:  %%{?go_arches:%%{go_arches}}%%{!?go_arches:%%{ix86} x86_64 aarch64 %%{arm}}
@@ -196,14 +198,11 @@ executing %{name} commands, it also creates links between all Docker CLI man
 pages and %{name}.
 
 %prep
-%setup -q -n %{repo}-%{commit}
+%autosetup -Sgit -n %{repo}-%{commit}
 mv pkg/hooks/README.md pkg/hooks/README-hooks.md
 
 # untar cri-o
 tar zxf %{SOURCE1}
-
-# fix CVE-2019-10214
-%patch0 -p2
 
 %build
 mkdir -p $(pwd)/_build
@@ -284,12 +283,13 @@ export GOPATH=%{buildroot}/%{gopath}:$(pwd)/vendor:%{gopath}
 %{_mandir}/man1/docker*.1*
 
 %changelog
-* Tue Nov 26 2019 Jindrich Novy <jnovy@redhat.com> - 1.0.0-4.git921f98f
-- rebuild because of CVE-2019-9512 and CVE-2019-9514
-- Resolves: #1766293, #1766321
+* Fri Apr 03 2020 Jindrich Novy <jnovy@redhat.com> - 1.0.0-4.git921f98f
+- fix "CVE-2020-10696 buildah: crafted input tar file may lead to local file overwriting during image build process"
+- Resolves: #1819429
 
-* Thu Sep 12 2019 Jindrich Novy <jnovy@redhat.com> - 1.0.0-3.git921f98f
-- Fix CVE-2019-10214 (#1734656).
+* Thu Nov 28 2019 Jindrich Novy <jnovy@redhat.com> - 1.0.0-3.git921f98f
+- rebuild because of CVE-2019-9512 and CVE-2019-9514
+- Resolves: #1766294, #1766322
 
 * Mon Feb 11 2019 Frantisek Kluknavsky <fkluknav@redhat.com> - 1.0.0-2.git921f98f
 - rebase
