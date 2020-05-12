@@ -30,9 +30,9 @@
 
 Name: podman
 Version: 1.6.4
-Release: 16%{?dist}
+Release: 18%{?dist}
 Summary: Manage Pods, Containers and Container Images
-ExcludeArch: s390 ppc ppc64
+ExcludeArch: %{ix86} s390 ppc ppc64
 License: ASL 2.0
 URL: https://%{name}.io/
 Source0: %{git0}/archive/%{commit0}/%{repo}-%{shortcommit0}.tar.gz
@@ -57,6 +57,12 @@ Patch7: podman-1807310.patch
 # related bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-1702
 # patch:       https://patch-diff.githubusercontent.com/raw/containers/libpod/pull/5096.patch
 Patch8: podman-CVE-2020-1702.patch
+# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-10696
+# backported:  https://github.com/containers/buildah/commit/c61925b8936e93a5e900f91b653a846f7ea3a9ed.patch
+Patch9: podman-CVE-2020-10696.patch
+# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-8945
+# backported:  https://github.com/containers/skopeo/pull/825.patch
+Patch10: podman-CVE-2020-8945.patch
 Provides: %{name}-manpages = %{version}-%{release}
 Obsoletes: %{name}-manpages < %{version}-%{release}
 %if 0%{?rhel} <= 7 && ! 0%{?fedora}
@@ -360,6 +366,14 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Fri Apr 03 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-18
+- fix "CVE-2020-8945 proglottis/gpgme: Use-after-free in GPGME bindings during container image pull"
+- Resolves: #1806940
+
+* Tue Mar 31 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-17
+- fix "CVE-2020-10696 buildah: crafted input tar file may lead to local file overwriting during image build process"
+- Resolves: #1817743
+
 * Wed Mar 25 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-16
 - use the full PR 5348 to fix "no route to host from inside container"
 - Resolves: #1806895
