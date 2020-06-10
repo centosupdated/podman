@@ -29,7 +29,7 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 Name: podman
 Version: 1.6.4
-Release: 11%{?dist}
+Release: 12%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
 URL: https://%{name}.io/
@@ -53,6 +53,9 @@ Patch5: podman-1807310.patch
 # tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-10696
 # backported:  https://github.com/containers/buildah/commit/c61925b8936e93a5e900f91b653a846f7ea3a9ed.patch
 Patch6: podman-CVE-2020-10696.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1834346
+# patch:       https://github.com/containers/libpod/pull/6009.patch
+Patch7: podman-1834346.patch
 Provides: %{name}-manpages = %{version}-%{release}
 Obsoletes: %{name}-manpages < %{version}-%{release}
 BuildRequires: golang >= 1.12.12-4
@@ -352,6 +355,10 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Sun May 17 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-12
+- fix "Please backport correction patch for the native container healthchecks"
+- Resolves: #1834346
+
 * Tue Mar 31 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-11
 - fix "CVE-2020-10696 buildah: crafted input tar file may lead to local file overwriting during image build process"
 - Resolves: #1817747
