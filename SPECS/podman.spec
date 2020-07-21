@@ -29,7 +29,7 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 Name: podman
 Version: 1.6.4
-Release: 12%{?dist}
+Release: 15%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
 URL: https://%{name}.io/
@@ -56,6 +56,16 @@ Patch6: podman-CVE-2020-10696.patch
 # related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1834346
 # patch:       https://github.com/containers/libpod/pull/6009.patch
 Patch7: podman-1834346.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1846364
+# patch:       https://github.com/containers/libpod/pull/6750/commits/a81891bb376d673cb6bef851b522a6d678e15ed0.patch
+Patch8: podman-1846364.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1846364
+# patch:       https://github.com/containers/libpod/commit/2ff8dc2fdcb714009f1563fe057919a187bde4c5.patch
+Patch9: podman-1846364-part2.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1846364
+# patch:       https://github.com/containers/libpod/pull/6832.patch
+Patch10: podman-1846364-part3.patch
+
 Provides: %{name}-manpages = %{version}-%{release}
 Obsoletes: %{name}-manpages < %{version}-%{release}
 BuildRequires: golang >= 1.12.12-4
@@ -355,6 +365,17 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Wed Jul 01 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-15
+- fix "Don't disable selinux labels if user specifies a security opt"
+- Resolves: #1846364
+
+* Tue Jun 30 2020 Ian Mcleod <imcleod@redhat.com> - 1.6.4-14
+- follow on fix for #1846364
+
+* Mon Jun 29 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-13
+- fix "podman 1.6.4 is not honouring  --security-opt when --privileged is passed"
+- Resolves: #1846364
+
 * Mon May 18 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-12
 - fix "Please backport correction patch for the native container healthchecks"
 - Resolves: #1834346
