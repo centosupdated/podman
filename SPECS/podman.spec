@@ -24,14 +24,19 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 %global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
 %global import_path %{provider_prefix}
 %global git0 https://%{provider}.%{provider_tld}/%{project}/%{repo}
+%global cataver 0.1.5
 
 Name: podman
-Version: 2.0.0
-Release: 0.9.rc7%{?dist}
+Version: 2.0.4
+Release: 3%{?dist}
 Summary: Manage Pods, Containers and Container Images
-License: ASL 2.0
+License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
-Source0: %{git0}/archive/v%{version}-rc7.tar.gz
+Source0: %{git0}/archive/v%{version}.tar.gz
+Source1: https://github.com/openSUSE/catatonit/archive/v%{cataver}.tar.gz
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1860126
+# patch:       https://github.com/containers/podman/pull/7075.patch
+Patch0: podman-1860126.patch
 # Build fails with: No matching package to install: 'golang >= 1.12.12-4' on i686
 ExcludeArch: i686
 Provides: %{name}-manpages = %{version}-%{release}
@@ -52,6 +57,12 @@ BuildRequires: pkgconfig
 BuildRequires: make
 BuildRequires: systemd
 BuildRequires: systemd-devel
+# for catatonit
+BuildRequires: autoconf
+BuildRequires: automake
+BuildRequires: file
+BuildRequires: gcc
+BuildRequires: libtool
 Requires: containers-common >= 0.1.29-3
 Requires: containernetworking-plugins >= 0.8.1-1
 Requires: iptables
@@ -64,6 +75,7 @@ Requires: slirp4netns >= 0.4.0-1
 Requires: runc >= 1.0.0-57
 Requires: fuse-overlayfs
 Requires: libvarlink
+Requires: %{name}-catatonit >= %{version}-%{release}
 
 %description
 %{name} (Pod Manager) is a fully featured container engine that is a simple
@@ -84,11 +96,7 @@ manipulate images (but not containers) created by the other.
 Summary: Emulate Docker CLI using %{name}
 BuildArch: noarch
 Requires: %{name} = %{version}-%{release}
-Conflicts: docker
-Conflicts: docker-latest
-Conflicts: docker-ce
-Conflicts: docker-ee
-Conflicts: moby-engine
+Provides: docker = %{version}-%{release}
 
 %description docker
 This package installs a script named docker that emulates the Docker CLI by
@@ -108,6 +116,20 @@ run %{name}-remote in production.
 manage pods, containers and container images. %{name}-remote supports ssh
 connections as well.
 
+%package catatonit
+Summary: A signal-forwarding process manager for containers
+Requires: %{name} = %{version}-%{release}
+
+%description catatonit
+Catatonit is a /sbin/init program for use within containers. It
+forwards (almost) all signals to the spawned child, tears down
+the container when the spawned child exits, and otherwise
+cleans up other exited processes (zombies).
+
+This is a reimplementation of other container init programs (such as
+"tini" or "dumb-init"), but uses modern Linux facilities (such as
+signalfd(2)) and has no additional features.
+
 %package tests
 Summary: Tests for %{name}
 Requires: %{name} = %{version}-%{release}
@@ -121,11 +143,9 @@ Requires: jq
 This package contains system tests for %{name}
 
 %prep
-%autosetup -Sgit -n %{repo}-%{version}-rc7
+%autosetup -Sgit
+tar fx %{SOURCE1}
 
-sed -i 's/install.bin: podman/install.bin:/' Makefile
-sed -i 's/install.man: docs/install.man:/' Makefile
-sed -i 's/install.remote: podman-remote/install.remote:/' Makefile
 mv pkg/hooks/README.md pkg/hooks/README-hooks.md
 
 # this is shipped by skopeo: containers-common subpackage
@@ -134,6 +154,7 @@ rm -rf docs/source/markdown/containers-mounts.conf.5.md
 %build
 export GO111MODULE=off
 export GOPATH=$(pwd):$(pwd)/_build
+export CGO_CFLAGS="%{optflags} -D_GNU_SOURCE -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64"
 
 mkdir -p $(pwd)/_build
 pushd $(pwd)/_build
@@ -150,11 +171,24 @@ export BUILDTAGS="varlink systemd selinux seccomp btrfs_noversion exclude_graphd
 %gobuild -o bin/%{name} %{import_path}/cmd/%{name}
 
 # build %%{name}-remote
-export BUILDTAGS="remoteclient $BUILDTAGS"
+export BUILDTAGS="remote $BUILDTAGS"
 %gobuild -o bin/%{name}-remote %{import_path}/cmd/%{name}
 
 %{__make} docs
-./docs/dckrman.sh ./docs/build/man/*
+
+# build catatonit
+pushd catatonit-%{cataver}
+autoreconf -fi
+%configure
+%{__make} %{?_smp_mflags}
+# Make sure we *always* build a static binary for catatonit. Otherwise we'll break containers
+# that don't have the necessary shared libs.
+file catatonit | grep 'statically linked'
+if [ $? != 0 ]; then
+   echo "ERROR: catatonit binary must be statically linked!"
+   exit 1
+fi
+popd
 
 %install
 install -dp %{buildroot}%{_unitdir}
@@ -163,29 +197,31 @@ install -dp %{buildroot}%{_tmpfilesdir}
 PODMAN_VERSION=%{version} %{__make} PREFIX=%{buildroot}%{_prefix} \
         ETCDIR=%{buildroot}%{_sysconfdir} BUILDTAGS="varlink" \
         install.bin-nobuild \
-        install.remote \
+        install.remote-nobuild \
         install.man-nobuild \
         install.cni \
         install.systemd \
         install.completions \
         install.docker
 
-# install docker-docs
-install -dp %{buildroot}%{_mandir}/man1
-install -m 644 docs/build/man/docker*.1 -t %{buildroot}%{_mandir}/man1
-
-# install docker symlink
-install -m 755 docker %{buildroot}%{_bindir}
-
-# install test stuff
+# install test scripts, but not the internal helpers.t meta-test
 ln -s ./ ./vendor/src # ./vendor/src -> ./vendor
 install -d -p %{buildroot}/%{_datadir}/%{name}/test/system
 cp -pav test/system %{buildroot}/%{_datadir}/%{name}/test/
+rm -f               %{buildroot}/%{_datadir}/%{name}/test/system/*.t
 
 # do not include docker and podman-remote man pages in main package
 for file in `find %{buildroot}%{_mandir}/man[15] -type f | sed "s,%{buildroot},," | grep -v -e remote -e docker`; do
     echo "$file*" >> podman.file-list
 done
+
+# install catatonit
+install -dp %{buildroot}%{_libexecdir}/catatonit
+install -p catatonit-%{cataver}/catatonit %{buildroot}%{_libexecdir}/catatonit
+install -dp %{buildroot}%{_libexecdir}/podman
+install -dp %{buildroot}%{_datadir}/licenses/podman-catatonit
+install -p catatonit-%{cataver}/COPYING %{buildroot}%{_datadir}/licenses/podman-catatonit/COPYING
+ln -s %{_libexecdir}/catatonit/catatonit %{buildroot}%{_libexecdir}/podman/catatonit
 
 %check
 %if 0%{?with_check}
@@ -242,13 +278,69 @@ exit 0
 %files remote
 %{_bindir}/%{name}-remote
 %{_mandir}/man1/%{name}-remote*.1*
-%{_mandir}/man5/%{name}-remote*.5*
+
+%files catatonit
+%license COPYING
+%doc README.md
+%dir %{_libexecdir}/catatonit
+%{_libexecdir}/catatonit/catatonit
+%dir %{_libexecdir}/podman
+%{_libexecdir}/podman/catatonit
 
 %files tests
 %license LICENSE
 %{_datadir}/%{name}/test
 
 %changelog
+* Thu Aug 20 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.4-3
+- fix "podman run namespace in man page ambiguous"
+- Resolves: #1860126
+
+* Tue Aug 11 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.4-2
+- propagate proper CFLAGS to CGO_CFLAGS to assure code hardening and optimization
+- Related: #1821193
+
+* Sat Aug 01 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.4-1
+- update to https://github.com/containers/podman/releases/tag/v2.0.4
+- Related: #1821193
+
+* Fri Jul 31 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.3-2
+- fix "Podman build from url failed to get correct temp directory for store files"
+- Resolves: #1858862
+
+* Thu Jul 23 2020 Lokesh Mandvekar <lsm5@redhat.com> - 2.0.3-1
+- update to https://github.com/containers/podman/releases/tag/v2.0.3
+- Resolves: #1785242 - podman-docker Provides: docker 
+- Resolves: #1804195
+
+* Fri Jul 17 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.2-3
+- fix "CVE-2020-14040 podman: golang.org/x/text: possibility to trigger an infinite loop in encoding/unicode could lead to crash [rhel-8]"
+- Resolves: #1854718
+
+* Wed Jul 15 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.2-2
+- always pull in catatonit with podman and vice versa
+- Related: #1821193
+
+* Wed Jul 08 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.2-1
+- update to https://github.com/containers/libpod/releases/tag/v2.0.2
+- Related: #1821193
+
+* Thu Jul 02 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.1-3
+- include catatonit
+- Related: #1821193
+
+* Wed Jul 01 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.1-2
+- fix "Podman does not use --tmpdir when pulling an image"
+- Resolves: #1769918
+
+* Fri Jun 26 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.1-1
+- update to https://github.com/containers/libpod/releases/tag/v2.0.1
+- Related: #1821193
+
+* Mon Jun 22 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.0-1
+- update to https://github.com/containers/libpod/releases/tag/v2.0.0
+- Related: #1821193
+
 * Thu Jun 18 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.0-0.9.rc7
 - update to https://github.com/containers/libpod/releases/tag/v2.0.0-rc7
 - Related: #1821193
