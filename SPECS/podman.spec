@@ -27,16 +27,16 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 %global cataver 0.1.5
 
 Name: podman
-Version: 2.0.4
-Release: 3%{?dist}
+Version: 2.0.5
+Release: 2%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
 Source0: %{git0}/archive/v%{version}.tar.gz
 Source1: https://github.com/openSUSE/catatonit/archive/v%{cataver}.tar.gz
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1860126
-# patch:       https://github.com/containers/podman/pull/7075.patch
-Patch0: podman-1860126.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1872263
+# patch:       https://github.com/containers/podman/commit/a60b4cc1d8d06782b4df13a08ea6440e27809d0b.patch
+Patch0: podman-1872263.patch
 # Build fails with: No matching package to install: 'golang >= 1.12.12-4' on i686
 ExcludeArch: i686
 Provides: %{name}-manpages = %{version}-%{release}
@@ -168,6 +168,8 @@ rm -rf vendor/github.com/containers/storage/drivers/register/register_btrfs.go
 
 # build %%{name}
 export BUILDTAGS="varlink systemd selinux seccomp btrfs_noversion exclude_graphdriver_devicemapper $(hack/libdm_tag.sh)"
+# build date. FIXME: Makefile uses '/v2/libpod', that doesn't work here?
+LDFLAGS="-X %{import_path}/libpod/define.buildInfo=$(date +%s)"
 %gobuild -o bin/%{name} %{import_path}/cmd/%{name}
 
 # build %%{name}-remote
@@ -177,6 +179,7 @@ export BUILDTAGS="remote $BUILDTAGS"
 %{__make} docs
 
 # build catatonit
+unset LDFLAGS
 pushd catatonit-%{cataver}
 autoreconf -fi
 %configure
@@ -292,6 +295,14 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Thu Aug 27 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.5-2
+- fix gating test errors - thanks for patches to Ed Santiago
+- Related: #1872263
+
+* Thu Aug 27 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.5-1
+- update to https://github.com/containers/podman/releases/tag/v2.0.5
+- Resolves: #1872263
+
 * Thu Aug 20 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.4-3
 - fix "podman run namespace in man page ambiguous"
 - Resolves: #1860126
