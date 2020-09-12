@@ -29,7 +29,7 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 Name: podman
 Version: 1.6.4
-Release: 20%{?dist}
+Release: 21%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
 URL: https://%{name}.io/
@@ -59,6 +59,10 @@ Patch6: podman-CVE-2020-10696.patch
 # backported:  https://github.com/containers/image/commit/81308749f70d6c40c6b0fea39ffe767bfe50da38.patch
 # patch:       https://github.com/mheon/libpod/commit/b65de0f71c33ae1d3558132261f159e321c8edf1.patch
 Patch7: podman-1868603.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1875289
+# patch:       https://github.com/containers/podman/commit/868ee6db7057a63e09dc67b7448a6f13efcdddd3.patch
+# patch:       https://github.com/containers/podman/commit/e6fba1e44898304a0c5560aaecdee53beda1034f.patch
+Patch8: podman-1875289.patch
 Provides: %{name}-manpages = %{version}-%{release}
 Obsoletes: %{name}-manpages < %{version}-%{release}
 BuildRequires: golang >= 1.12.12-4
@@ -358,6 +362,10 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Thu Sep 10 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-21
+- fix "podman run with --rm errors out/segfaults on rhel8.3"
+- Resolves: #1875289
+
 * Thu Aug 20 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-20
 - bump release to preserve upgrade path
 - Related: #1868603
