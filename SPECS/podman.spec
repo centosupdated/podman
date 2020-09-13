@@ -28,15 +28,12 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 Name: podman
 Version: 2.0.5
-Release: 2%{?dist}
+Release: 4%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
-Source0: %{git0}/archive/v%{version}.tar.gz
+Source0: %{git0}/archive/v%{version}-rhel.tar.gz
 Source1: https://github.com/openSUSE/catatonit/archive/v%{cataver}.tar.gz
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1872263
-# patch:       https://github.com/containers/podman/commit/a60b4cc1d8d06782b4df13a08ea6440e27809d0b.patch
-Patch0: podman-1872263.patch
 # Build fails with: No matching package to install: 'golang >= 1.12.12-4' on i686
 ExcludeArch: i686
 Provides: %{name}-manpages = %{version}-%{release}
@@ -143,7 +140,7 @@ Requires: jq
 This package contains system tests for %{name}
 
 %prep
-%autosetup -Sgit
+%autosetup -Sgit -n %{name}-%{version}-rhel
 tar fx %{SOURCE1}
 
 mv pkg/hooks/README.md pkg/hooks/README-hooks.md
@@ -295,6 +292,14 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Fri Sep 11 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.5-4
+- consume content directly from the dedicated upstream branch
+- Related: #1877187
+
+* Thu Sep 10 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.5-3
+- fix "[FJ8.3 Bug]: [REG] "--oom-score-adj" flag is ignored in "podman run" and "podman create""
+- Resolves: #1877187
+
 * Thu Aug 27 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.5-2
 - fix gating test errors - thanks for patches to Ed Santiago
 - Related: #1872263
