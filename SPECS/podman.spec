@@ -24,45 +24,19 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 %global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
 %global import_path %{provider_prefix}
 %global git0 https://%{provider}.%{provider_tld}/%{project}/%{repo}
-%global commit0 5cc92849f7fc9dd734ca2fd8f3ae8830b9a7eb26
+%global commit0 9eb42f31e661dc4cca05746b005b2b91d17f550b
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 
 Name: podman
 Version: 1.6.4
-Release: 21%{?dist}
+Release: 22%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
 URL: https://%{name}.io/
 # Build fails with: No matching package to install: 'golang >= 1.12.12-4' on i686
 ExcludeArch: i686
-Source0: %{git0}/archive/%{commit0}/%{repo}-%{shortcommit0}.tar.gz
-Patch0: https://patch-diff.githubusercontent.com/raw/containers/storage/pull/497.patch
-# https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-1702
-# https://github.com/containers/libpod/pull/5096.patch
-Patch1: CVE-2020-1702-1801929.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1784950
-# backported:  https://patch-diff.githubusercontent.com/raw/containers/buildah/pull/2031.patch
-Patch2: podman-1784950.patch
-# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-1726
-# backported:  https://patch-diff.githubusercontent.com/raw/containers/libpod/pull/5168.patch
-Patch3: podman-CVE-2020-1726.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1805212
-# backported:  https://github.com/containers/libpod/pull/5348.patch
-Patch4: podman-1805212.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1807310
-# patch:       https://github.com/containers/libpod/pull/5349.patch
-Patch5: podman-1807310.patch
-# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-10696
-# backported:  https://github.com/containers/buildah/commit/c61925b8936e93a5e900f91b653a846f7ea3a9ed.patch
-Patch6: podman-CVE-2020-10696.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1868603
-# backported:  https://github.com/containers/image/commit/81308749f70d6c40c6b0fea39ffe767bfe50da38.patch
-# patch:       https://github.com/mheon/libpod/commit/b65de0f71c33ae1d3558132261f159e321c8edf1.patch
-Patch7: podman-1868603.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1875289
-# patch:       https://github.com/containers/podman/commit/868ee6db7057a63e09dc67b7448a6f13efcdddd3.patch
-# patch:       https://github.com/containers/podman/commit/e6fba1e44898304a0c5560aaecdee53beda1034f.patch
-Patch8: podman-1875289.patch
+Source0: %{git0}/archive/%{commit0}/v1.6.4-rhel.tar.gz
+
 Provides: %{name}-manpages = %{version}-%{release}
 Obsoletes: %{name}-manpages < %{version}-%{release}
 BuildRequires: golang >= 1.12.12-4
@@ -243,7 +217,7 @@ Requires: jq
 This package contains system tests for %{name}
 
 %prep
-%autosetup -Sgit -n %{repo}-%{commit0}
+%autosetup -Sgit -n %{name}-%{commit0}
 
 sed -i 's/install.bin: podman/install.bin:/' Makefile
 sed -i 's/install.man: docs/install.man:/' Makefile
@@ -362,6 +336,10 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Fri Sep 18 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-22
+- sync with 1.6.4-rhel branch to avoid regression
+- Resolves: #1879092
+
 * Thu Sep 10 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-21
 - fix "podman run with --rm errors out/segfaults on rhel8.3"
 - Resolves: #1875289
