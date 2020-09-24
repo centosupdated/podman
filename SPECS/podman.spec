@@ -14,6 +14,8 @@
 %if 0%{?rhel} > 7 && ! 0%{?fedora}
 %define gobuild(o:) \
 go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -compressdwarf=false -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '%__global_ldflags'" -a -v -x %{?**};
+%else
+%define gobuild(o:) GO111MODULE=off go build -buildmode pie -compiler gc -tags="rpm_crashtraceback ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '-Wl,-z,relro -Wl,-z,now -specs=/usr/lib/rpm/redhat/redhat-hardened-ld '" -a -v -x %{?**};
 %endif
 
 %global provider github
@@ -24,15 +26,17 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 %global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
 %global import_path %{provider_prefix}
 %global git0 https://%{provider}.%{provider_tld}/%{project}/%{repo}
+%global commit0 f5c92373ec5e9d118cf6c098d1ae1b770e5055ae
+%global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 %global cataver 0.1.5
 
 Name: podman
 Version: 2.0.5
-Release: 4%{?dist}
+Release: 5%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
-Source0: %{git0}/archive/v%{version}-rhel.tar.gz
+Source0: %{git0}/archive/%{commit0}/podman-%{shortcommit0}.tar.gz
 Source1: https://github.com/openSUSE/catatonit/archive/v%{cataver}.tar.gz
 # Build fails with: No matching package to install: 'golang >= 1.12.12-4' on i686
 ExcludeArch: i686
@@ -140,7 +144,7 @@ Requires: jq
 This package contains system tests for %{name}
 
 %prep
-%autosetup -Sgit -n %{name}-%{version}-rhel
+%autosetup -Sgit -n %{name}-%{commit0}
 tar fx %{SOURCE1}
 
 mv pkg/hooks/README.md pkg/hooks/README-hooks.md
@@ -292,6 +296,12 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Wed Sep 23 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.5-5
+- fix "[FJ8.3 Bug]: [REG] "--group-add" option of "podman create" doesn't work with "--user" option"
+- Resolves: #1877177
+- fix "`podman images --all` fails on images with digest"
+- Resolves: #1879622
+
 * Fri Sep 11 2020 Jindrich Novy <jnovy@redhat.com> - 2.0.5-4
 - consume content directly from the dedicated upstream branch
 - Related: #1877187
