@@ -30,9 +30,9 @@
 
 Name: podman
 Version: 1.6.4
-Release: 18%{?dist}
+Release: 22%{?dist}
 Summary: Manage Pods, Containers and Container Images
-ExcludeArch: s390 ppc ppc64
+ExcludeArch: %{ix86} s390 ppc ppc64
 License: ASL 2.0
 URL: https://%{name}.io/
 Source0: %{git0}/archive/%{commit0}/%{repo}-%{shortcommit0}.tar.gz
@@ -63,6 +63,11 @@ Patch9: podman-CVE-2020-10696.patch
 # tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-8945
 # backported:  https://github.com/containers/skopeo/pull/825.patch
 Patch10: podman-CVE-2020-8945.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1853326
+Patch11: 0001-bump-github.com-containers-buildah-to-v1.11.5.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1860506
+# backported:  https://github.com/containers/podman/pull/7306.patch
+Patch12: podman-1860506.patch
 Provides: %{name}-manpages = %{version}-%{release}
 Obsoletes: %{name}-manpages < %{version}-%{release}
 %if 0%{?rhel} <= 7 && ! 0%{?fedora}
@@ -366,6 +371,22 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Sun Aug 30 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-22
+- revert regressions introduced by 0001-bump-github.com-containers-buildah-to-v1.11.5.patch
+  regressed bugzilla list follows:
+- Related: #1817743, #1792243, #1784950
+
+* Mon Aug 17 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-21
+- fix "podman launches a container with systemd instance inside - bind mounts of systemd cgroup entries are being leaked in host mount namespace"
+- Resolves: #1860506
+
+* Thu Jul 30 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-20
+- rebuilt
+
+* Wed Jul 29 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-19
+- fix "podman segfault upon doing buildah operations due to error handling message"
+- Resolves: #1853326
+
 * Fri Apr 03 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-18
 - fix "CVE-2020-8945 proglottis/gpgme: Use-after-free in GPGME bindings during container image pull"
 - Resolves: #1806940

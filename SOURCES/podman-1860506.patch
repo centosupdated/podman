@@ -1,0 +1,27 @@
+From 7b3cf0c085361546f45cf86391eb9809229d0ca1 Mon Sep 17 00:00:00 2001
+From: Matthew Heon <mheon@redhat.com>
+Date: Wed, 12 Aug 2020 09:15:02 -0400
+Subject: [PATCH] Change /sys/fs/cgroup/systemd mount to rprivate
+
+I used the wrong propagation first time around because I forgot
+that rprivate is the default propagation. Oops. Switch to
+rprivate so we're using the default.
+
+Signed-off-by: Matthew Heon <mheon@redhat.com>
+---
+ libpod/container_internal_linux.go | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/libpod/container_internal_linux.go b/libpod/container_internal_linux.go
+index e2bc4e50ff..fdee3877cb 100644
+--- a/libpod/container_internal_linux.go
++++ b/libpod/container_internal_linux.go
+@@ -626,7 +626,7 @@ func (c *Container) setupSystemd(mounts []spec.Mount, g generate.Generator) erro
+ 			Destination: "/sys/fs/cgroup/systemd",
+ 			Type:        "bind",
+ 			Source:      "/sys/fs/cgroup/systemd",
+-			Options:     []string{"bind", "nodev", "noexec", "nosuid"},
++			Options:     []string{"bind", "nodev", "noexec", "nosuid", "rprivate"},
+ 		}
+ 		g.AddMount(systemdMnt)
+ 		g.AddLinuxMaskedPaths("/sys/fs/cgroup/systemd/release_agent")
