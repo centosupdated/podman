@@ -14,6 +14,8 @@
 %if 0%{?rhel} > 7 && ! 0%{?fedora}
 %define gobuild(o:) \
 go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -compressdwarf=false -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '%__global_ldflags'" -a -v -x %{?**};
+%else
+%define gobuild(o:) GO111MODULE=off go build -buildmode pie -compiler gc -tags="rpm_crashtraceback ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '-Wl,-z,relro -Wl,-z,now -specs=/usr/lib/rpm/redhat/redhat-hardened-ld '" -a -v -x %{?**};
 %endif
 
 %global provider github
@@ -24,48 +26,18 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 %global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
 %global import_path %{provider_prefix}
 %global git0 https://%{provider}.%{provider_tld}/%{project}/%{repo}
-%global commit0 5cc92849f7fc9dd734ca2fd8f3ae8830b9a7eb26
+%global commit0 9650d898817abf88b9341aab77a9280d420d027c
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 
 Name: podman
 Version: 1.6.4
-Release: 15%{?dist}
+Release: 23%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
 URL: https://%{name}.io/
-Source0: %{git0}/archive/%{commit0}/%{repo}-%{shortcommit0}.tar.gz
-Patch0: https://patch-diff.githubusercontent.com/raw/containers/storage/pull/497.patch
-# https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-1702
-# https://github.com/containers/libpod/pull/5096.patch
-Patch1: CVE-2020-1702-1801929.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1784950
-# backported:  https://patch-diff.githubusercontent.com/raw/containers/buildah/pull/2031.patch
-Patch2: podman-1784950.patch
-# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-1726
-# backported:  https://patch-diff.githubusercontent.com/raw/containers/libpod/pull/5168.patch
-Patch3: podman-CVE-2020-1726.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1805212
-# backported:  https://github.com/containers/libpod/pull/5348.patch
-Patch4: podman-1805212.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1807310
-# patch:       https://github.com/containers/libpod/pull/5349.patch
-Patch5: podman-1807310.patch
-# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-10696
-# backported:  https://github.com/containers/buildah/commit/c61925b8936e93a5e900f91b653a846f7ea3a9ed.patch
-Patch6: podman-CVE-2020-10696.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1834346
-# patch:       https://github.com/containers/libpod/pull/6009.patch
-Patch7: podman-1834346.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1846364
-# patch:       https://github.com/containers/libpod/pull/6750/commits/a81891bb376d673cb6bef851b522a6d678e15ed0.patch
-Patch8: podman-1846364.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1846364
-# patch:       https://github.com/containers/libpod/commit/2ff8dc2fdcb714009f1563fe057919a187bde4c5.patch
-Patch9: podman-1846364-part2.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1846364
-# patch:       https://github.com/containers/libpod/pull/6832.patch
-Patch10: podman-1846364-part3.patch
-
+# Build fails with: No matching package to install: 'golang >= 1.12.12-4' on i686
+ExcludeArch: i686
+Source0: %{git0}/archive/%{commit0}/podman-%{shortcommit0}.tar.gz
 Provides: %{name}-manpages = %{version}-%{release}
 Obsoletes: %{name}-manpages < %{version}-%{release}
 BuildRequires: golang >= 1.12.12-4
@@ -246,7 +218,7 @@ Requires: jq
 This package contains system tests for %{name}
 
 %prep
-%autosetup -Sgit -n %{repo}-%{commit0}
+%autosetup -Sgit -n %{name}-%{commit0}
 
 sed -i 's/install.bin: podman/install.bin:/' Makefile
 sed -i 's/install.man: docs/install.man:/' Makefile
@@ -365,20 +337,33 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
-* Wed Jul 01 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-15
-- fix "Don't disable selinux labels if user specifies a security opt"
-- Resolves: #1846364
+* Thu Sep 24 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-23
+- fix "podman run with --rm errors out/segfaults in container-tools-2.0-8.3.0"
+- Resolves: #1875289
 
-* Tue Jun 30 2020 Ian Mcleod <imcleod@redhat.com> - 1.6.4-14
-- follow on fix for #1846364
+* Fri Sep 18 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-22
+- sync with 1.6.4-rhel branch to avoid regression
+- Resolves: #1879092
 
-* Mon Jun 29 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-13
-- fix "podman 1.6.4 is not honouring  --security-opt when --privileged is passed"
-- Resolves: #1846364
+* Thu Sep 10 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-21
+- fix "podman run with --rm errors out/segfaults on rhel8.3"
+- Resolves: #1875289
 
-* Mon May 18 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-12
-- fix "Please backport correction patch for the native container healthchecks"
-- Resolves: #1834346
+* Thu Aug 20 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-20
+- bump release to preserve upgrade path
+- Related: #1868603
+
+* Mon Aug 17 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-14
+- fix "[2.0-8.3.0] Podman does not use --tmpdir when pulling an image"
+- Related: #1868603
+
+* Thu Jul 16 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-13
+- exclude i686 arch
+- Related: #1821193
+
+* Fri Jun 26 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-12
+- bump release to preserve upgrade path
+- Related: #1821193
 
 * Wed Apr 01 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-11
 - fix "CVE-2020-10696 buildah: crafted input tar file may lead to local file overwriting during image build process"
