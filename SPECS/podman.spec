@@ -30,9 +30,9 @@
 
 Name: podman
 Version: 1.6.4
-Release: 22%{?dist}
+Release: 26%{?dist}
 Summary: Manage Pods, Containers and Container Images
-ExcludeArch: s390 ppc ppc64
+ExcludeArch: %{ix86} s390 ppc ppc64
 License: ASL 2.0
 URL: https://%{name}.io/
 Source0: %{git0}/archive/%{commit0}/%{repo}-%{shortcommit0}.tar.gz
@@ -68,6 +68,15 @@ Patch11: 0001-bump-github.com-containers-buildah-to-v1.11.5.patch
 # related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1860506
 # backported:  https://github.com/containers/podman/pull/7306.patch
 Patch12: podman-1860506.patch
+# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-14040
+# backported:  https://github.com/containers/podman/commit/9c7c476cc49687e9f6aa34c7ef0524753e0ec30a.patch
+Patch13: podman-CVE-2020-14040.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1877699
+# patch:       https://github.com/containers/podman/commit/b65de0f71c33ae1d3558132261f159e321c8edf1.patch
+Patch14: podman-1877699.patch
+# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-14370
+# patch:       0001-Fix-CVE-2020-14370.patch
+Patch15: podman-CVE-2020-14370.patch
 Provides: %{name}-manpages = %{version}-%{release}
 Obsoletes: %{name}-manpages < %{version}-%{release}
 %if 0%{?rhel} <= 7 && ! 0%{?fedora}
@@ -371,6 +380,22 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Tue Sep 22 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-26
+- fix "CVE-2020-14370 podman: environment variables leak between containers when started via Varlink or Docker-compatible REST API [rhel-7]"
+- Resolves: #1881062
+
+* Wed Sep 16 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-25
+- use proper patch to address "podman does not use $TMPDIR loading a tar file."
+- Resolves: #1877699
+
+* Fri Sep 11 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-24
+- fix "podman does not use $TMPDIR loading a tar file."
+- Resolves: #1877699
+
+* Fri Sep 11 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-23
+- fix "CVE-2020-14040 podman: golang.org/x/text: possibility to trigger an infinite loop in encoding/unicode could lead to crash [rhel-7]"
+- Resolves: #1854715
+
 * Sun Aug 30 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-22
 - revert regressions introduced by 0001-bump-github.com-containers-buildah-to-v1.11.5.patch
   regressed bugzilla list follows:
