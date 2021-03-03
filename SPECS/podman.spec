@@ -36,7 +36,7 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback no_openssl ${BUIL
 
 Name: podman
 Version: 1.0.0
-Release: 6.git%{shortcommit}%{?dist}
+Release: 8.git%{shortcommit}%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
 URL: %{git_podman}
@@ -48,6 +48,10 @@ Patch0: podman-CVE-2020-10696.patch
 # related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1882267
 # patch:       https://github.com/mheon/libpod/commit/bc5be3ca10cd4c147955fadd2586b5dd8ad0eeea.patch
 Patch1: podman-1882267.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1918285
+Patch2: podman-CVE-2021-20188.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1930552
+Patch3: 0001-Only-drop-all-caps-in-exec-when-non-root.patch
 
 # e.g. el6 has ppc64 arch without gcc-go, so EA tag is required
 #ExclusiveArch:  %%{?go_arches:%%{go_arches}}%%{!?go_arches:%%{ix86} x86_64 aarch64 %%{arm}}
@@ -286,6 +290,15 @@ export GOPATH=%{buildroot}/%{gopath}:$(pwd)/vendor:%{gopath}
 %{_mandir}/man1/docker*.1*
 
 %changelog
+* Mon Mar 01 2021 Jindrich Novy <jnovy@redhat.com> - 1.0.0-8.git921f98f
+- fix "podman can not create user inside of container" regression introduced by
+  patch for CVE-2021-20188
+- Related: #1918285
+
+* Fri Feb 12 2021 Jindrich Novy <jnovy@redhat.com> - 1.0.0-7.git921f98f
+- fix CVE-2021-20188
+- Resolves: #1918285
+
 * Thu Sep 24 2020 Jindrich Novy <jnovy@redhat.com> - 1.0.0-6.git921f98f
 - fix "podman run errors out/segfaults in container-tools-1.0-8.3.0"
 - Resolves: #1882267
