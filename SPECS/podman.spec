@@ -30,9 +30,9 @@
 
 Name: podman
 Version: 1.6.4
-Release: 27%{?dist}
+Release: 29%{?dist}
 Summary: Manage Pods, Containers and Container Images
-ExcludeArch: s390 ppc ppc64
+ExcludeArch: %{ix86} s390 ppc ppc64
 License: ASL 2.0
 URL: https://%{name}.io/
 Source0: %{git0}/archive/%{commit0}/%{repo}-%{shortcommit0}.tar.gz
@@ -78,6 +78,11 @@ Patch14: podman-1877699.patch
 # patch:       0001-Fix-CVE-2020-14370.patch
 Patch15: podman-CVE-2020-14370.patch
 Patch16: podman-1895027.patch
+# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2021-20188
+# patch:       0001-Restrict-caps-of-non-root-processes-in-priv-containe.patch
+Patch17: podman-CVE-2021-20188.patch
+# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1930552
+Patch18: 0001-Only-drop-all-caps-in-exec-when-non-root.patch
 Provides: %{name}-manpages = %{version}-%{release}
 Obsoletes: %{name}-manpages < %{version}-%{release}
 %if 0%{?rhel} <= 7 && ! 0%{?fedora}
@@ -381,6 +386,14 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Mon Feb 22 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-29
+- fix "podman can not create user inside of container"
+- Related: #1930552
+
+* Mon Feb 15 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-28
+- fix "CVE-2021-20188 podman: container users permissions are not respected in privileged containers [rhel-7.9.z]"
+- Resolves: #1918282
+
 * Thu Dec 10 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-27
 - fix podman-buildah mounting issue
 - Resolves: #1895027
