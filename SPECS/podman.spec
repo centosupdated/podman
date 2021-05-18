@@ -349,21 +349,21 @@ exit 0
 * Tue Mar 02 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-26
 - update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
   (https://github.com/containers/podman/commit/bcbbbc4)
-- Related: #1920382
+- Related: #1920383
 
 * Fri Feb 12 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-25
+- bump NVR to preserve upgrade path
+- Related: #1920383
+
+* Thu Feb 11 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-24
 - fix CVE-2021-20188
 - update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
   (https://github.com/containers/podman/commit/2c7b579)
-- Related: #1920382
+- Related: #1920383
 
-* Fri Jan 08 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-24
-- fix "podman exec is fragile in the presence of signals [rhel-8.3.0.z]"
-- Resolves: #1913294
-
-* Thu Sep 24 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-23
-- fix "podman run with --rm errors out/segfaults in container-tools-2.0-8.3.0"
-- Resolves: #1875289
+* Tue Jan 12 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-23
+- fix "podman exec is fragile in the presence of signals" to avoid regression
+- Resolves: #1883490
 
 * Fri Sep 18 2020 Jindrich Novy <jnovy@redhat.com> - 1.6.4-22
 - sync with 1.6.4-rhel branch to avoid regression
