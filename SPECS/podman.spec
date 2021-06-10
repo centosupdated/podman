@@ -21,7 +21,7 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 Name: podman
 Version: 3.0.1
-Release: 6%{?dist}
+Release: 7%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
@@ -338,6 +338,69 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Thu May 13 2021 Jindrich Novy <jnovy@redhat.com> - 3.0.1-7
+- revert back to the state of 3.0-8.4.0
+- Related: #1954702
+
+* Tue May 11 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-12
+- require at least conmon >= 2.0.25 to assure rootless podman is able to start containers
+- Related: #1954702
+
+* Tue May 11 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-11
+- update to the latest content of https://github.com/containers/podman/tree/master
+  (https://github.com/containers/podman/commit/8dcd5b8)
+- Related: #1954702
+
+* Tue May 11 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-10
+- update to the latest content of https://github.com/containers/podman/tree/master
+  (https://github.com/containers/podman/commit/57b6425)
+- Related: #1954702
+
+* Mon May 10 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-9
+- update to the latest content of https://github.com/containers/podman/tree/master
+  (https://github.com/containers/podman/commit/54bed10)
+- Related: #1954702
+
+* Fri May 07 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-8
+- update to the latest content of https://github.com/containers/podman/tree/master
+  (https://github.com/containers/podman/commit/034470e)
+- Related: #1954702
+
+* Thu May 06 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-7
+- update to the latest content of https://github.com/containers/podman/tree/master
+  (https://github.com/containers/podman/commit/b6405c1)
+- Related: #1954702
+
+* Thu May 06 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-6
+- update to the latest content of https://github.com/containers/podman/tree/master
+  (https://github.com/containers/podman/commit/ed6f399)
+- Related: #1954702
+
+* Wed May 05 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-5
+- update to the latest content of https://github.com/containers/podman/tree/master
+  (https://github.com/containers/podman/commit/8eefca5)
+- Related: #1954702
+
+* Tue May 04 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-4
+- update to the latest content of https://github.com/containers/podman/tree/master
+  (https://github.com/containers/podman/commit/9788289)
+- Related: #1954702
+
+* Mon May 03 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-3
+- update to the latest content of https://github.com/containers/podman/tree/master
+  (https://github.com/containers/podman/commit/697ec8f)
+- Related: #1954702
+
+* Fri Apr 30 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-2
+- update to the latest content of https://github.com/containers/podman/tree/master
+  (https://github.com/containers/podman/commit/49eb047)
+- Related: #1954702
+
+* Thu Apr 29 2021 Jindrich Novy <jnovy@redhat.com> - 3.2.0-1
+- update to the latest content of https://github.com/containers/podman/tree/master
+  (https://github.com/containers/podman/commit/db67fed)
+- Related: #1954702
+
 * Thu Mar 18 2021 Jindrich Novy <jnovy@redhat.com> - 3.0.1-6
 - update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
   (https://github.com/containers/podman/commit/ad1aaba)
