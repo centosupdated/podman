@@ -14,14 +14,14 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 %global import_path github.com/containers/podman
 %global branch master
-%global commit0 e523d09638b05edfd51538ac5786f00793e396ee
+%global commit0 6f6cc1cce66709f569fbd8fafc9ed5425120bc41
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 %global cataver 0.1.5
 %global dnsnamever 1.1.1
 
 Name: podman
 Version: 3.1.0
-Release: 0.13%{?dist}
+Release: 0.8%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
@@ -337,31 +337,6 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
-* Thu Mar 25 2021 Jindrich Novy <jnovy@redhat.com> - 3.1.0-0.13
-- update to the latest content of https://github.com/containers/podman/tree/master
-  (https://github.com/containers/podman/commit/e523d09)
-- Related: #1934415
-
-* Wed Mar 24 2021 Jindrich Novy <jnovy@redhat.com> - 3.1.0-0.12
-- update to the latest content of https://github.com/containers/podman/tree/master
-  (https://github.com/containers/podman/commit/860de13)
-- Related: #1934415
-
-* Tue Mar 23 2021 Jindrich Novy <jnovy@redhat.com> - 3.1.0-0.11
-- update to the latest content of https://github.com/containers/podman/tree/master
-  (https://github.com/containers/podman/commit/60c90c3)
-- Related: #1934415
-
-* Mon Mar 22 2021 Jindrich Novy <jnovy@redhat.com> - 3.1.0-0.10
-- update to the latest content of https://github.com/containers/podman/tree/master
-  (https://github.com/containers/podman/commit/ebc9871)
-- Related: #1934415
-
-* Fri Mar 19 2021 Jindrich Novy <jnovy@redhat.com> - 3.1.0-0.9
-- update to the latest content of https://github.com/containers/podman/tree/master
-  (https://github.com/containers/podman/commit/5d9b070)
-- Related: #1934415
-
 * Thu Mar 18 2021 Jindrich Novy <jnovy@redhat.com> - 3.1.0-0.8
 - update to the latest content of https://github.com/containers/podman/tree/master
   (https://github.com/containers/podman/commit/6f6cc1c)
