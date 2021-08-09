@@ -16,15 +16,15 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 %endif
 
 %global import_path github.com/containers/podman
-%global branch main
-%global commit0 a5de8314188d7376f645d8ac6c6f7a6f685b6a45
+%global branch v3.3
+%global commit0 57422d2093e2f03c8bf5101ac2eb8eb7f281c4de
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 %global cataver 0.1.5
 %global dnsnamever 1.1.1
 
 Name: podman
 Version: 3.3.0
-Release: 0.17%{?dist}
+Release: 2%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
@@ -344,6 +344,40 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Thu Aug 05 2021 Jindrich Novy <jnovy@redhat.com> - 3.3.0-2
+- update to the latest content of https://github.com/containers/podman/tree/v3.3
+  (https://github.com/containers/podman/commit/57422d2)
+- Related: #1934415
+
+* Tue Aug 03 2021 Jindrich Novy <jnovy@redhat.com> - 3.3.0-1
+- update to 3.3.0 release and switch to the v3.3 maint branch
+- Related: #1934415
+
+* Mon Aug 02 2021 Jindrich Novy <jnovy@redhat.com> - 3.3.0-0.22
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/03afc91)
+- Related: #1934415
+
+* Fri Jul 30 2021 Jindrich Novy <jnovy@redhat.com> - 3.3.0-0.21
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/4429c7c)
+- Related: #1934415
+
+* Fri Jul 30 2021 Jindrich Novy <jnovy@redhat.com> - 3.3.0-0.20
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/f17b810)
+- Related: #1934415
+
+* Thu Jul 29 2021 Jindrich Novy <jnovy@redhat.com> - 3.3.0-0.19
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/2041731)
+- Related: #1934415
+
+* Thu Jul 29 2021 Jindrich Novy <jnovy@redhat.com> - 3.3.0-0.18
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/f9395dd)
+- Related: #1934415
+
 * Wed Jul 28 2021 Jindrich Novy <jnovy@redhat.com> - 3.3.0-0.17
 - update to the latest content of https://github.com/containers/podman/tree/main
   (https://github.com/containers/podman/commit/a5de831)
