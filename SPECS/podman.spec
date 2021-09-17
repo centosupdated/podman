@@ -17,7 +17,7 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 %global import_path github.com/containers/podman
 %global branch v3.3.1-rhel
-%global commit0 405507a0bb83b2881e0c0dc9d3d5bf9aa3693b7f
+%global commit0 83052484aa13c862143e6287a82d111772af046f
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 %global cataver 0.1.5
 %global dnsnamever 1.3.0
@@ -29,7 +29,7 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 Name: podman
 Version: 3.3.1
-Release: 7%{?dist}
+Release: 8%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
@@ -399,6 +399,11 @@ exit 0
 %{_libexecdir}/%{name}/gvproxy
 
 %changelog
+* Mon Sep 13 2021 Jindrich Novy <jnovy@redhat.com> - 3.3.1-8
+- update to the latest content of https://github.com/containers/podman/tree/v3.3.1-rhel
+  (https://github.com/containers/podman/commit/8305248)
+- Resolves: #2000943
+
 * Mon Aug 30 2021 Lokesh Mandvekar <lsm5@fedoraproject.org> - 3.3.1-7
 - update to the latest content of https://github.com/containers/podman/tree/v3.3.1-rhel
   (https://github.com/containers/podman/commit/405507a)
