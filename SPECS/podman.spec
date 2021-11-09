@@ -346,10 +346,11 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
-* Tue Mar 02 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-26
+* Wed Mar 03 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-26
+- fix regression introduced by fix of CVE-2021-20188
 - update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
   (https://github.com/containers/podman/commit/bcbbbc4)
-- Related: #1920383
+- Resolves: #1934649
 
 * Fri Feb 12 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-25
 - bump NVR to preserve upgrade path
