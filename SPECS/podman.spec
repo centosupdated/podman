@@ -16,20 +16,20 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 %endif
 
 %global import_path github.com/containers/podman
-%global branch main
-%global commit0 ea868933e8c014ac52192f397f5dc1c3e8ee375a
+%global branch v3.4
+%global commit0 e3a7a743c50f7131fde98380b8059c463468c653
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
-%global cataver 0.1.5
+%global cataver 0.1.7
 %global dnsnamever 1.3.0
 %global gvproxyrepo gvisor-tap-vsock
 %global gvproxyver 0.1.0
 %global commit_mcni 0749884b8d1a455c68da30789e37811ec0809d51
 %global shortcommit_mcni %(c=%{commit_mcni}; echo ${c:0:7})
 
-
+Epoch: 1
 Name: podman
-Version: 4.0.0
-Release: 0.22%{?dist}
+Version: 3.4.3
+Release: 0.6%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
@@ -42,10 +42,12 @@ Source1: https://github.com/openSUSE/catatonit/archive/v%{cataver}.tar.gz
 Source2: https://github.com/containers/dnsname/archive/v%{dnsnamever}.tar.gz
 Source3: https://github.com/containers/%{name}-machine-cni/archive/%{commit_mcni}/%{name}-machine-cni-%{shortcommit_mcni}.tar.gz
 Source4: https://github.com/containers/%{gvproxyrepo}/archive/v%{gvproxyver}.tar.gz
+# backported: https://patch-diff.githubusercontent.com/raw/containers/podman/pull/12118.patch
+Patch0: 12118.patch
 # https://fedoraproject.org/wiki/PackagingDrafts/Go#Go_Language_Architectures
 ExclusiveArch: %{go_arches}
-Provides: %{name}-manpages = %{version}-%{release}
-Obsoletes: %{name}-manpages < %{version}-%{release}
+Provides: %{name}-manpages = %{epoch}:%{version}-%{release}
+Obsoletes: %{name}-manpages < %{epoch}:%{version}-%{release}
 BuildRequires: golang >= 1.16.6
 BuildRequires: glib2-devel
 BuildRequires: glibc-devel
@@ -62,6 +64,7 @@ BuildRequires: pkgconfig
 BuildRequires: make
 BuildRequires: systemd
 BuildRequires: systemd-devel
+BuildRequires: shadow-utils-subid-devel
 # for catatonit
 BuildRequires: autoconf
 BuildRequires: automake
@@ -79,7 +82,7 @@ Requires: (container-selinux if selinux-policy)
 Requires: slirp4netns >= 0.4.0-1
 Requires: runc >= 1.0.0-57
 Requires: fuse-overlayfs
-Requires: %{name}-catatonit >= %{version}-%{release}
+Requires: %{name}-catatonit >= %{epoch}:%{version}-%{release}
 Requires: oci-runtime
 
 %description
@@ -100,8 +103,8 @@ manipulate images (but not containers) created by the other.
 %package docker
 Summary: Emulate Docker CLI using %{name}
 BuildArch: noarch
-Requires: %{name} = %{version}-%{release}
-Provides: docker = %{version}-%{release}
+Requires: %{name} = %{epoch}:%{version}-%{release}
+Provides: docker = %{epoch}:%{version}-%{release}
 
 %description docker
 This package installs a script named docker that emulates the Docker CLI by
@@ -122,7 +125,7 @@ variables, or in containers.conf.
 
 %package catatonit
 Summary: A signal-forwarding process manager for containers
-Requires: %{name} = %{version}-%{release}
+Requires: %{name} = %{epoch}:%{version}-%{release}
 
 %description catatonit
 Catatonit is a /sbin/init program for use within containers. It
@@ -137,7 +140,7 @@ signalfd(2)) and has no additional features.
 %package plugins
 Summary: Plugins for %{name}
 Requires: dnsmasq
-Recommends: %{name}-gvproxy = %{version}-%{release}
+Recommends: %{name}-gvproxy = %{epoch}:%{version}-%{release}
 
 %description plugins
 This plugin sets up the use of dnsmasq on a given CNI network so
@@ -149,7 +152,7 @@ file.  Each CNI network will have its own dnsmasq instance.
 
 %package tests
 Summary: Tests for %{name}
-Requires: %{name} = %{version}-%{release}
+Requires: %{name} = %{epoch}:%{version}-%{release}
 #Requires: bats  (which RHEL8 doesn't have. If it ever does, un-comment this)
 Requires: nmap-ncat
 Requires: httpd-tools
@@ -158,6 +161,7 @@ Requires: socat
 Requires: skopeo
 Requires: openssl
 Requires: buildah
+Requires: gnupg
 
 %description tests
 %{summary}
@@ -203,7 +207,7 @@ ln -s vendor src
 
 rm -rf vendor/github.com/containers/storage/drivers/register/register_btrfs.go
 
-export BUILDTAGS="systemd selinux seccomp btrfs_noversion exclude_graphdriver_devicemapper $(hack/libdm_tag.sh)"
+export BUILDTAGS="systemd selinux seccomp btrfs_noversion exclude_graphdriver_devicemapper $(hack/libdm_tag.sh) $(hack/libsubid_tag.sh)"
 # build date. FIXME: Makefile uses '/v2/libpod', that doesn't work here?
 LDFLAGS="-X %{import_path}/libpod/define.buildInfo=$(date +%s)"
 %gobuild -o bin/%{name} %{import_path}/cmd/%{name}
@@ -216,6 +220,7 @@ export BUILDTAGS="remote $BUILDTAGS"
 
 # build catatonit
 unset LDFLAGS
+CFLAGS="%{optflags} -fPIE -D_GNU_SOURCE -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64"
 pushd catatonit-%{cataver}
 autoreconf -fi
 %configure
@@ -399,6 +404,90 @@ exit 0
 %{_libexecdir}/%{name}/gvproxy
 
 %changelog
+* Tue Nov 23 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.6
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/e3a7a74)
+- add libsubid_tag.sh into BUILDTAGS
+- Related: #2000051
+
+* Mon Nov 22 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.5
+- do not put patch URL as the backported patch will get overwritten when
+  "spectool -g -f" is executed
+- Related: #2000051
+
+* Mon Nov 22 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.4
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/7203178)
+- Related: #2000051
+
+* Tue Nov 16 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.3
+- remove -t 0 from podman gating test
+- Related: #2000051
+
+* Mon Nov 15 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.2
+- add BuildRequires: shadow-utils-subid-devel
+- Related: #2000051
+
+* Mon Nov 15 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.1
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/4808a63)
+- Related: #2000051
+
+* Fri Nov 12 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.8
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/fd010ad)
+- Related: #2000051
+
+* Thu Nov 11 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.7
+- backport https://github.com/containers/podman/pull/12118 to 3.4
+  in attempt to fix gating tests
+- Related: #2000051
+
+* Thu Nov 11 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.6
+- add Requires: gnupg
+  (https://github.com/containers/podman/pull/12270)
+- Related: #2000051
+
+* Tue Nov 09 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.5
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/8de9950)
+- Related: #2000051
+
+* Mon Nov 08 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.4
+- update catatonit to 1.7
+- Related: #2000051
+
+* Tue Nov 02 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.3
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/75023e9)
+- Related: #2000051
+
+* Thu Oct 21 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.2
+- compile catatonit library as PIE
+- Related: #2000051
+
+* Thu Oct 21 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.1
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/09aade7)
+- Related: #2000051
+
+* Tue Oct 19 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.1-2
+- more dependency tightening - thanks to Michael Rochefort for noticing
+- Related: #2000051
+
+* Mon Oct 18 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.1-1
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/c15c154)
+- Related: #2000051
+
+* Mon Oct 18 2021 Jindrich Novy <jnovy@redhat.com> - 1:4.0.0-0.24
+- respect Epoch in subpackage dependencies
+- Related: #2000051
+
+* Fri Oct 15 2021 Jindrich Novy <jnovy@redhat.com> - 1:4.0.0-0.23
+- bump Epoch to preserve upgrade path from RHEL8
+- Related: #2000051
+
 * Mon Oct 11 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.22
 - update to the latest content of https://github.com/containers/podman/tree/main
   (https://github.com/containers/podman/commit/ea86893)
