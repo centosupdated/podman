@@ -27,12 +27,12 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 %global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
 %global import_path %{provider_prefix}
 %global git0 https://%{provider}.%{provider_tld}/%{project}/%{repo}
-%global commit0 bcbbbc433e74476e6ec9410e422b1b6450fe7718
+%global commit0 9407ffda53e05dcd1b414b3db6daa7df637e0138
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 
 Name: podman
 Version: 1.6.4
-Release: 26%{?dist}
+Release: 28%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0
 URL: https://%{name}.io/
@@ -346,6 +346,17 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Mon Apr 11 2022 Jindrich Novy <jnovy@redhat.com> - 1.6.4-28
+- update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
+  (https://github.com/containers/podman/commit/9407ffd)
+- fixes CVE-2022-27651
+- Resolves: #2067545
+
+* Thu Mar 10 2022 Jindrich Novy <jnovy@redhat.com> - 1.6.4-27
+- update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
+  (https://github.com/containers/podman/commit/c19e460)
+- Resolves: #2062401
+
 * Wed Mar 03 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-26
 - fix regression introduced by fix of CVE-2021-20188
 - update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
