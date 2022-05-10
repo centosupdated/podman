@@ -338,20 +338,19 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
-* Mon Apr 11 2022 Jindrich Novy <jnovy@redhat.com> - 3.0.1-8
+* Mon Apr 04 2022 Jindrich Novy <jnovy@redhat.com> - 3.0.1-8
 - update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
   (https://github.com/containers/podman/commit/c5d8129)
-- fixes CVE-2022-27649
-- Resolves: #2067511
+- Resolves: #2067512
 
-* Wed Oct 13 2021 Jindrich Novy <jnovy@redhat.com> - 3.0.1-7
+* Mon Oct 11 2021 Jindrich Novy <jnovy@redhat.com> - 3.0.1-7
+- add missing docker man pages
+- Related: #2009106
+
+* Fri Oct 08 2021 Jindrich Novy <jnovy@redhat.com> - 3.0.1-6
 - update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
   (https://github.com/containers/podman/commit/4f91b37)
-- Resolves: #2011410
-
-* Wed Sep 15 2021 Jindrich Novy <jnovy@redhat.com> - 3.0.1-6
-- re-add docker man pages
-- Related: #1977943
+- Related: #2009106
 
 * Tue Aug 31 2021 Jindrich Novy <jnovy@redhat.com> - 3.0.1-5
 - update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
