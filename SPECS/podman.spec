@@ -14,14 +14,14 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 %global import_path github.com/containers/podman
 %global branch v3.0.1-rhel
-%global commit0 c5d8129b1ee723378e1e7bf3271b4eb120608514
+%global commit0 801b7e8077fbfdf6558edba848b1728b98843dff
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 %global cataver 0.1.5
 %global dnsnamever 1.1.1
 
 Name: podman
 Version: 3.0.1
-Release: 8%{?dist}
+Release: 9%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
@@ -338,6 +338,11 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Tue Apr 19 2022 Jindrich Novy <jnovy@redhat.com> - 3.0.1-9
+- update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
+  (https://github.com/containers/podman/commit/801b7e8)
+- Resolves: #2074143
+
 * Mon Apr 04 2022 Jindrich Novy <jnovy@redhat.com> - 3.0.1-8
 - update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
   (https://github.com/containers/podman/commit/c5d8129)
