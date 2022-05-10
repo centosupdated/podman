@@ -3,30 +3,26 @@
 %global _find_debuginfo_dwz_opts %{nil}
 %global _dwz_low_mem_die_limit 0
 
-%if 0%{?rhel} > 7 && ! 0%{?fedora}
 %define gobuild(o:) \
-go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -linkmode=external -compressdwarf=false -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '%__global_ldflags'" -a -v %{?**};
-%else
-%if ! 0%{?gobuild:1}
-%define gobuild(o:) GO111MODULE=off go build -buildmode pie -compiler gc -tags="rpm_crashtraceback ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -linkmode=external -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '-Wl,-z,relro -Wl,-z,now -specs=/usr/lib/rpm/redhat/redhat-hardened-ld '" -a -v %{?**};
-%endif
-%endif
+GO111MODULE=off go build -buildmode pie -compiler gc -tags="rpm_crashtraceback ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -linkmode=external -compressdwarf=false -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '%__global_ldflags'" -a -v %{?**};
 
 %global import_path github.com/containers/podman
-%global branch v3.4.2-rhel
-%global commit0 16e80e07d5e32b3fc597634fe27b8b7ffb28dbf8
+%global branch v4.0-rhel
+%global commit0 3d24a66f0dccc7cbf62dfb2d406409c88a568cdf
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 %global cataver 0.1.7
-%global dnsnamever 1.3.0
+#%%global dnsnamever 1.3.0
+%global commit_dnsname 18822f9a4fb35d1349eb256f4cd2bfd372474d84
+%global shortcommit_dnsname %(c=%{commit_dnsname}; echo ${c:0:7})
 %global gvproxyrepo gvisor-tap-vsock
 %global gvproxyver 0.1.0
 %global commit_mcni 0749884b8d1a455c68da30789e37811ec0809d51
 %global shortcommit_mcni %(c=%{commit_mcni}; echo ${c:0:7})
 
-Epoch: 1
+Epoch: 2
 Name: podman
-Version: 3.4.2
-Release: 9%{?dist}
+Version: 4.0.2
+Release: 6%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
@@ -36,10 +32,10 @@ Source0: https://%{import_path}/tarball/%{commit0}/%{branch}-%{shortcommit0}.tar
 Source0: https://%{import_path}/archive/%{commit0}/%{name}-%{version}-%{shortcommit0}.tar.gz
 %endif
 Source1: https://github.com/openSUSE/catatonit/archive/v%{cataver}.tar.gz
-Source2: https://github.com/containers/dnsname/archive/v%{dnsnamever}.tar.gz
+#Source2: https://github.com/containers/dnsname/archive/v%%{dnsnamever}.tar.gz
+Source2: https://github.com/containers/dnsname/archive/%{commit_dnsname}/dnsname-%{shortcommit_dnsname}.tar.gz
 Source3: https://github.com/containers/%{name}-machine-cni/archive/%{commit_mcni}/%{name}-machine-cni-%{shortcommit_mcni}.tar.gz
 Source4: https://github.com/containers/%{gvproxyrepo}/archive/v%{gvproxyver}.tar.gz
-Patch0: https://patch-diff.githubusercontent.com/raw/containers/podman/pull/12540.patch
 # https://fedoraproject.org/wiki/PackagingDrafts/Go#Go_Language_Architectures
 ExclusiveArch: %{go_arches}
 Provides: %{name}-manpages = %{epoch}:%{version}-%{release}
@@ -49,7 +45,7 @@ BuildRequires: glib2-devel
 BuildRequires: glibc-devel
 BuildRequires: glibc-static
 BuildRequires: git-core
-BuildRequires: go-md2man
+BuildRequires: /usr/bin/go-md2man
 BuildRequires: gpgme-devel
 BuildRequires: libassuan-devel
 BuildRequires: libgpg-error-devel
@@ -60,6 +56,7 @@ BuildRequires: pkgconfig
 BuildRequires: make
 BuildRequires: systemd
 BuildRequires: systemd-devel
+BuildRequires: shadow-utils-subid-devel
 # for catatonit
 BuildRequires: autoconf
 BuildRequires: automake
@@ -71,7 +68,7 @@ Requires: containernetworking-plugins >= 0.9.1-1
 Requires: iptables
 Requires: nftables
 Obsoletes: oci-systemd-hook < 1
-Requires: libseccomp >= 2.4.1
+Requires: libseccomp >= 2.5
 Requires: conmon >= 2.0.25
 Requires: (container-selinux if selinux-policy)
 Requires: slirp4netns >= 0.4.0-1
@@ -148,6 +145,7 @@ file.  Each CNI network will have its own dnsmasq instance.
 %package tests
 Summary: Tests for %{name}
 Requires: %{name} = %{epoch}:%{version}-%{release}
+Requires: %{name}-plugins = %{epoch}:%{version}-%{release}
 #Requires: bats  (which RHEL8 doesn't have. If it ever does, un-comment this)
 Requires: nmap-ncat
 Requires: httpd-tools
@@ -157,6 +155,7 @@ Requires: skopeo
 Requires: openssl
 Requires: buildah
 Requires: gnupg
+Requires: git-daemon
 
 %description tests
 %{summary}
@@ -178,6 +177,7 @@ dynamic port forwarding.
 %else
 %autosetup -Sgit -n %{name}-%{commit0}
 %endif
+sed -i 's;@@PODMAN@@\;$(BINDIR);@@PODMAN@@\;%{_bindir};' Makefile
 tar fx %{SOURCE1}
 tar fx %{SOURCE2}
 tar fx %{SOURCE3}
@@ -190,8 +190,16 @@ rm -rf docs/source/markdown/containers-mounts.conf.5.md
 
 %build
 export GO111MODULE=off
-export GOPATH=$(pwd):$(pwd)/_build
-export CGO_CFLAGS="%{optflags} -D_GNU_SOURCE -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64"
+export GOPATH=$(pwd)/_build:$(pwd)
+CGO_CFLAGS="%{optflags} -D_GNU_SOURCE -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64"
+# These extra flags present in $CFLAGS have been skipped for now as they break the build
+CGO_CFLAGS=$(echo $CGO_CFLAGS | sed 's/-flto=auto//g')
+CGO_CFLAGS=$(echo $CGO_CFLAGS | sed 's/-Wp,D_GLIBCXX_ASSERTIONS//g')
+CGO_CFLAGS=$(echo $CGO_CFLAGS | sed 's/-specs=\/usr\/lib\/rpm\/redhat\/redhat-annobin-cc1//g')
+
+%ifarch x86_64
+export CGO_CFLAGS+=" -m64 -mtune=generic -fcf-protection=full"
+%endif
 
 mkdir _build
 pushd _build
@@ -202,9 +210,13 @@ ln -s vendor src
 
 rm -rf vendor/github.com/containers/storage/drivers/register/register_btrfs.go
 
-export BUILDTAGS="systemd selinux seccomp btrfs_noversion exclude_graphdriver_devicemapper $(hack/libdm_tag.sh)"
 # build date. FIXME: Makefile uses '/v2/libpod', that doesn't work here?
 LDFLAGS="-X %{import_path}/libpod/define.buildInfo=$(date +%s)"
+
+# build rootlessport first
+%gobuild -o bin/rootlessport %{import_path}/cmd/rootlessport
+
+export BUILDTAGS="seccomp btrfs_noversion exclude_graphdriver_devicemapper exclude_graphdriver_btrfs $(hack/libdm_tag.sh) $(hack/selinux_tag.sh) $(hack/systemd_tag.sh) $(hack/libsubid_tag.sh)"
 %gobuild -o bin/%{name} %{import_path}/cmd/%{name}
 
 # build %%{name}-remote
@@ -214,7 +226,7 @@ export BUILDTAGS="remote $BUILDTAGS"
 %{__make} docs
 
 # build catatonit
-unset LDFLAGS
+LDFLAGS="%__global_ldflags"
 CFLAGS="%{optflags} -fPIE -D_GNU_SOURCE -D_LARGEFILE_SOURCE -D_LARGEFILE64_SOURCE -D_FILE_OFFSET_BITS=64"
 pushd catatonit-%{cataver}
 autoreconf -fi
@@ -231,7 +243,7 @@ popd
 
 # build dnsname plugin
 unset LDFLAGS
-pushd dnsname-%{dnsnamever}
+pushd dnsname-%{commit_dnsname}
 mkdir _build
 pushd _build
 mkdir -p src/github.com/containers
@@ -243,7 +255,6 @@ export GOPATH=$(pwd)/_build:$(pwd)
 popd
 
 pushd %{name}-machine-cni-%{commit_mcni}
-unset LDFLAGS
 mkdir _build
 pushd _build
 mkdir -p src/github.com/containers
@@ -255,7 +266,6 @@ export GOPATH=$(pwd)/_build:$(pwd)
 popd
 
 pushd %{gvproxyrepo}-%{gvproxyver}
-unset LDFLAGS
 mkdir _build
 pushd _build
 mkdir -p src/github.com/containers
@@ -267,11 +277,10 @@ export GOPATH=$(pwd)/_build:$(pwd)
 popd
 
 %install
-PODMAN_VERSION=%{version} %{__make} PREFIX=%{buildroot}%{_prefix} \
-        ETCDIR=%{buildroot}%{_sysconfdir} \
-        install.bin-nobuild \
-        install.remote-nobuild \
-        install.man-nobuild \
+PODMAN_VERSION=%{version} %{__make} PREFIX=%{buildroot}%{_prefix} ETCDIR=%{buildroot}%{_sysconfdir} \
+        install.bin \
+        install.remote \
+        install.man \
         install.systemd \
         install.completions \
         install.docker
@@ -296,7 +305,7 @@ install -p catatonit-%{cataver}/COPYING %{buildroot}%{_datadir}/licenses/podman-
 ln -s %{_libexecdir}/catatonit/catatonit %{buildroot}%{_libexecdir}/podman/catatonit
 
 # install dnsname plugin
-pushd dnsname-%{dnsnamever}
+pushd dnsname-%{commit_dnsname}
 %{__make} PREFIX=%{_prefix} DESTDIR=%{buildroot} install
 popd
 
@@ -342,6 +351,7 @@ exit 0
 %license LICENSE
 %doc README.md CONTRIBUTING.md pkg/hooks/README-hooks.md install.md transfer.md
 %{_bindir}/%{name}
+%{_libexecdir}/%{name}/rootlessport
 %{_datadir}/bash-completion/completions/%{name}
 # By "owning" the site-functions dir, we don't need to Require zsh
 %dir %{_datadir}/zsh/site-functions
@@ -383,8 +393,8 @@ exit 0
 %{_libexecdir}/podman/catatonit
 
 %files plugins
-%license dnsname-%{dnsnamever}/LICENSE
-%doc dnsname-%{dnsnamever}/{README.md,README_PODMAN.md}
+%license dnsname-%{commit_dnsname}/LICENSE
+%doc dnsname-%{commit_dnsname}/{README.md,README_PODMAN.md}
 %{_libexecdir}/cni/dnsname
 %{_libexecdir}/cni/%{name}-machine
 
@@ -399,104 +409,335 @@ exit 0
 %{_libexecdir}/%{name}/gvproxy
 
 %changelog
-* Thu Jan 13 2022 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-9
-- update to the latest content of https://github.com/containers/podman/tree/v3.4.2-rhel
-  (https://github.com/containers/podman/commit/16e80e0)
-- Related: #2021990
+* Wed Mar 30 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.2-6
+- update to the latest content of https://github.com/containers/podman/tree/v4.0-rhel
+  (https://github.com/containers/podman/commit/3d24a66)
+- Related: #2059296
 
-* Mon Jan 10 2022 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-8
-- update to the latest content of https://github.com/containers/podman/tree/v3.4.2-rhel
-  (https://github.com/containers/podman/commit/75e9870)
-- Related: #2021990
+* Thu Mar 24 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.2-5
+- update to the latest content of https://github.com/containers/podman/tree/v4.0-rhel
+  (https://github.com/containers/podman/commit/bb1e6e6)
+- Related: #2059296
 
-* Wed Jan 05 2022 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-7
-- update to the latest content of https://github.com/containers/podman/tree/v3.4.2-rhel
-  (https://github.com/containers/podman/commit/30a6e0d)
-- Related: #2021990
+* Thu Mar 24 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.2-4
+- update to the latest content of https://github.com/containers/podman/tree/v4.0-rhel
+  (https://github.com/containers/podman/commit/5a54f81)
+- Resolves: #2066493
 
-* Thu Dec 16 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-6
-- update to the latest content of https://github.com/containers/podman/tree/v3.4.2-rhel
-  (https://github.com/containers/podman/commit/90fb2cf)
-- Related: #2021990
+* Thu Mar 24 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.2-3
+- depend on libseccomp >= 2.5
+- Resolves: #2065292
 
-* Wed Dec 08 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-5
-- add Patch0: https://patch-diff.githubusercontent.com/raw/containers/podman/pull/12540.patch
-  which reverts removal of code which is in fact required for proper podman functionality
-- Related: #2021990
+* Tue Mar 15 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.2-2
+- update to the latest content of https://github.com/containers/podman/tree/v4.0-rhel
+  (https://github.com/containers/podman/commit/9237d75)
+- Related: #2059296
 
-* Wed Dec 08 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-4
-- update to the latest content of https://github.com/containers/podman/tree/v3.4.2-rhel
-  (https://github.com/containers/podman/commit/4853c18)
-- Related: #2021990
+* Wed Mar 02 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.2-1
+- update to https://github.com/containers/podman/releases/tag/v4.0.2
+- Related: #2059754
 
-* Mon Dec 06 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-3
-- drop applied patch
-- Related: #2021990
+* Mon Feb 28 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.1-1
+- update to https://github.com/containers/podman/releases/tag/v4.0.1
+- Related: #2001445
 
-* Mon Dec 06 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-2
-- update to the latest content of https://github.com/containers/podman/tree/v3.4.2-rhel
-  (https://github.com/containers/podman/commit/f601d7a)
-- Related: #2021990
+* Mon Feb 21 2022 Lokesh Mandvekar <lsm5@redhat.com> - 2:4.0.0-3
+- use correct commit 49f8da72 for podman, previous commit said 4.0.1-dev
+- Related: #2001445
 
-* Fri Dec 03 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-1
-- update to the latest content of https://github.com/containers/podman/tree/v3.4.2-rhel
+* Mon Feb 21 2022 Lokesh Mandvekar <lsm5@redhat.com> - 2:4.0.0-2
+- install podman-plugins for gating tests
+- Related: #2001445
 
-* Thu Dec 02 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-9
+* Fri Feb 18 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.0-1
+- update to podman-4.0.0 final
+- Related: #2001445
+
+* Thu Feb 17 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.0-0.31
+- update to the latest content of https://github.com/containers/podman/tree/v4.0
+  (https://github.com/containers/podman/commit/a34f279)
+- Related: #2001445
+
+* Wed Feb 16 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.0-0.30
+- fix linker flags to assure -D_FORTIFY_SOURCE=2 is present at the command line
+- Related: #2001445
+
+* Tue Feb 15 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.0-0.29
+- update to the latest content of https://github.com/containers/podman/tree/v4.0
+  (https://github.com/containers/podman/commit/ab3e566)
+- Related: #2001445
+
+* Mon Feb 14 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.0-0.28
+- update to the latest content of https://github.com/containers/podman/tree/v4.0
+  (https://github.com/containers/podman/commit/b0a445e)
+- Related: #2001445
+
+* Fri Feb 11 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.0-0.27
+- update to the latest content of https://github.com/containers/podman/tree/v4.0
+  (https://github.com/containers/podman/commit/c4a9aa7)
+- Related: #2001445
+
+* Thu Feb 10 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.0-0.26
+- update to the latest content of https://github.com/containers/podman/tree/v4.0
+  (https://github.com/containers/podman/commit/5b2d96f)
+- Related: #2001445
+
+* Wed Feb 09 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.0-0.25
+- set CGO_CFLAGS explicitly
+- Related: #2001445
+
+* Mon Feb 07 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.0-0.24
+- update to the latest content of https://github.com/containers/podman/tree/v4.0
+  (https://github.com/containers/podman/commit/2dca7b2)
+- Related: #2001445
+
+* Fri Feb 04 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.0-0.23
+- update to the latest content of https://github.com/containers/podman/tree/v4.0
+  (https://github.com/containers/podman/commit/4ad9e00)
+- Related: #2001445
+
+* Fri Feb 04 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.0-0.22
+- update to the latest content of https://github.com/containers/podman/tree/v4.0
+  (https://github.com/containers/podman/commit/337f706)
+- Related: #2001445
+
+* Thu Jan 27 2022 Jindrich Novy <jnovy@redhat.com> - 1:3.4.5-0.7
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/a54320a)
+- Related: #2001445
+
+* Thu Jan 20 2022 Jindrich Novy <jnovy@redhat.com> - 2:3.4.5-0.6
+- update gating tests
+- Related: #2001445
+
+* Mon Jan 17 2022 Jindrich Novy <jnovy@redhat.com> - 1:3.4.5-0.5
+- add git-daemon to test subpackage
+  (https://github.com/containers/podman/issues/12851)
+- Related: #2001445
+
+* Fri Jan 14 2022 Jindrich Novy <jnovy@redhat.com> - 1:3.4.5-0.4
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/63134a1)
+- Related: #2001445
+
+* Tue Jan 11 2022 Jindrich Novy <jnovy@redhat.com> - 1:3.4.5-0.3
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/3f57b6e)
+- Related: #2001445
+
+* Fri Dec 17 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.5-0.2
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/17788ed)
+- Related: #2001445
+
+* Thu Dec 09 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.5-0.1
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/b8fde5c)
+- Related: #2001445
+
+* Wed Dec 08 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.4-0.2
+- drop patch applied upstream
+- Related: #2001445
+
+* Wed Dec 08 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.4-0.1
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/49f589d)
+- Related: #2001445
+
+* Mon Dec 06 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.9
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/fe44757)
+- Related: #2001445
+
+* Thu Dec 02 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.8
 - update to the latest content of https://github.com/containers/podman/tree/v3.4
   (https://github.com/containers/podman/commit/815f36a)
-- Related: #2021990
+- Related: #2001445
 
-* Wed Dec 01 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-8
+* Wed Dec 01 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.7
 - update to the latest content of https://github.com/containers/podman/tree/v3.4
   (https://github.com/containers/podman/commit/31bc358)
-- Related: #2021990
+- Related: #2001445
 
-* Tue Nov 23 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-7
+* Tue Nov 23 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.6
 - update to the latest content of https://github.com/containers/podman/tree/v3.4
   (https://github.com/containers/podman/commit/e3a7a74)
-- Related: #2021990
+- add libsubid_tag.sh into BUILDTAGS
+- Related: #2001445
 
-* Mon Nov 22 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-6
-- remove shadow-utils-subid-devel as it is not present in 8.5
-- Related: #2021990
-
-* Mon Nov 22 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-5
+* Mon Nov 22 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.5
 - do not put patch URL as the backported patch will get overwritten when
   "spectool -g -f" is executed
-- Related: #2021990
+- Related: #2001445
 
-* Mon Nov 22 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-4
+* Mon Nov 22 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.4
 - update to the latest content of https://github.com/containers/podman/tree/v3.4
   (https://github.com/containers/podman/commit/7203178)
-- Related: #2021990
+- Related: #2001445
 
-* Tue Nov 16 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-3
+* Tue Nov 16 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.3
 - remove -t 0 from podman gating test
-- Related: #2021990
+- Related: #2001445
 
-* Mon Nov 15 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-2
+* Mon Nov 15 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.2
 - add BuildRequires: shadow-utils-subid-devel
-- Related: #2021990
+- Related: #2001445
 
-* Mon Nov 15 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-1
+* Mon Nov 15 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.3-0.1
 - update to the latest content of https://github.com/containers/podman/tree/v3.4
   (https://github.com/containers/podman/commit/4808a63)
-- Related: #2021990
+- Related: #2001445
 
-* Wed Nov 10 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-1
+* Fri Nov 12 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.4
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/fd010ad)
+- Related: #2001445
+
+* Tue Nov 09 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.3
 - update to the latest content of https://github.com/containers/podman/tree/v3.4
   (https://github.com/containers/podman/commit/8de9950)
 - Related: #2001445
 
-* Tue Sep 21 2021 Jindrich Novy <jnovy@redhat.com> - 3.3.1-9
-- update to the latest content of https://github.com/containers/podman/tree/v3.3.1-rhel
-  (https://github.com/containers/podman/commit/910b09c)
-- Related: #2000943
+* Tue Nov 02 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.2
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/75023e9)
+- Related: #2001445
 
-* Mon Sep 13 2021 Jindrich Novy <jnovy@redhat.com> - 3.3.1-8
-- update to the latest content of https://github.com/containers/podman/tree/v3.3.1-rhel
-  (https://github.com/containers/podman/commit/8305248)
-- Resolves: #2000943
+* Thu Oct 21 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.2-0.1
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/09aade7)
+- Related: #2001445
+
+* Tue Oct 19 2021 Jindrich Novy <jnovy@redhat.com>
+- more dependency tightening - thanks to Michael Rochefort for noticing
+- Related: #2001445
+
+* Mon Oct 18 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.1-3
+- fix also dependency for podman-catatonit
+- Related: #2001445
+
+* Mon Oct 18 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.1-2
+- respect Epoch in subpackage dependencies
+- Related: #2001445
+
+* Fri Oct 15 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.1-0.3
+- fix Release to denote this is not a development version
+- Related: #2001445
+
+* Fri Oct 15 2021 Jindrich Novy <jnovy@redhat.com> - 1:3.4.1-0.2
+- bump Epoch to preserve upgrade path
+- Related: #2001445
+
+* Wed Oct 13 2021 Jindrich Novy <jnovy@redhat.com> - 3.4.1-0.1
+- update to the latest content of https://github.com/containers/podman/tree/v3.4
+  (https://github.com/containers/podman/commit/c15c154)
+- Related: #2001445
+
+* Wed Oct 13 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.21
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/72e87c0)
+- Related: #2001445
+
+* Mon Oct 11 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.20
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/ea86893)
+- Related: #2001445
+
+* Fri Oct 08 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.19
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/14c0fcc)
+- Related: #2001445
+
+* Thu Oct 07 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.18
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/bfb904b)
+- Related: #2001445
+
+* Wed Oct 06 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.17
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/8bcc086)
+- Related: #2001445
+
+* Tue Oct 05 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.16
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/c963a50)
+- Related: #2001445
+
+* Mon Oct 04 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.15
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/b9d8c63)
+- Related: #2001445
+
+* Fri Oct 01 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.14
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/317e20a)
+- Related: #2001445
+
+* Thu Sep 30 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.13
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/b187dfe)
+- Related: #2001445
+
+* Wed Sep 29 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.12
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/cd10304)
+- Related: #2001445
+
+* Mon Sep 27 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.11
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/b60cff8)
+- Related: #2001445
+
+* Fri Sep 24 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.10
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/800d594)
+- Related: #2001445
+
+* Thu Sep 23 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.9
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/1dba601)
+- Related: #2001445
+
+* Wed Sep 22 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.8
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/8e2d25e)
+- Related: #2001445
+
+* Tue Sep 21 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.7
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/b925d70)
+- Related: #2001445
+
+* Mon Sep 20 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.6
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/ddb3844)
+- Related: #2001445
+
+* Fri Sep 17 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.5
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/84c61b7)
+- Related: #2001445
+
+* Thu Sep 16 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.4
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/5f41ffd)
+- update to https://github.com/containers/podman-machine-cni/releases/tag/v0.2.0
+- Related: #2001445
+
+* Wed Sep 15 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.3
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/323fe36)
+- Related: #2001445
+
+* Mon Sep 13 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.2
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/0f3d3bd)
+- Related: #2001445
+
+* Fri Sep 10 2021 Jindrich Novy <jnovy@redhat.com> - 4.0.0-0.1
+- update to the latest content of https://github.com/containers/podman/tree/main
+  (https://github.com/containers/podman/commit/63f6656)
+- Related: #2001445
 
 * Mon Aug 30 2021 Lokesh Mandvekar <lsm5@fedoraproject.org> - 3.3.1-7
 - update to the latest content of https://github.com/containers/podman/tree/v3.3.1-rhel
