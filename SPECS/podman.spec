@@ -2,6 +2,7 @@
 %global with_check 0
 
 %bcond_without varlink
+
 %if 0%{?with_debug}
 %global _find_debuginfo_dwz_opts %{nil}
 %global _dwz_low_mem_die_limit 0
@@ -9,14 +10,10 @@
 %global debug_package   %{nil}
 %endif
 
-%if 0%{?rhel} <= 7 && ! 0%{?fedora}
 %define gobuild(o:) scl enable go-toolset-1.12 -- go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -compressdwarf=false -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '%__global_ldflags'" -a -v %{?**};
 %define gogenerate(o:) scl enable go-toolset-1.12 -- go generate %{?**};
-%else
-%define gobuild(o:) go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl ${BUILDTAGS:-}" -ldflags "${LDFLAGS:-} -compressdwarf=false -B 0x$(head -c20 /dev/urandom|od -An -tx1|tr -d ' \\n') -extldflags '%__global_ldflags'" -a -v %{?**};
-%global gogenerate go generate
-%endif
 
+%global branch v1.6.4-rhel
 %global provider github
 %global provider_tld com
 %global project containers
@@ -25,64 +22,21 @@
 %global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
 %global import_path %{provider_prefix}
 %global git0 https://%{provider}.%{provider_tld}/%{project}/%{repo}
-%global commit0 5cc92849f7fc9dd734ca2fd8f3ae8830b9a7eb26
+%global commit0 aba15ddb66e49bdb534f2be7af621626534d8912
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 
 Name: podman
 Version: 1.6.4
-Release: 29%{?dist}
+Release: 32%{?dist}
 Summary: Manage Pods, Containers and Container Images
-ExcludeArch: s390 ppc ppc64
+ExcludeArch: %{ix86} s390 ppc ppc64
 License: ASL 2.0
 URL: https://%{name}.io/
-Source0: %{git0}/archive/%{commit0}/%{repo}-%{shortcommit0}.tar.gz
-Patch0: podman-1792243.patch
-Patch1: https://patch-diff.githubusercontent.com/raw/containers/libpod/pull/5085.patch
-Patch2: podman-CVE-2020-1726.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1784950
-# backported:  https://patch-diff.githubusercontent.com/raw/containers/buildah/pull/2031.patch
-Patch3: podman-1784950.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1805212
-# backported:  https://github.com/containers/libpod/pull/5348/commits/6c97e0d5c140d587e5477d478159e91b8adcfd15.patch
-Patch4: podman-1805212.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1807379
-# patch:       https://github.com/containers/libpod/pull/4818.patch
-Patch5: podman-1807379.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1775647
-# patch:       https://patch-diff.githubusercontent.com/raw/containers/libpod/pull/4493.patch
-Patch6: podman-1775647.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1807310
-# patch:       https://github.com/containers/libpod/pull/5349.patch
-Patch7: podman-1807310.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-1702
-# patch:       https://patch-diff.githubusercontent.com/raw/containers/libpod/pull/5096.patch
-Patch8: podman-CVE-2020-1702.patch
-# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-10696
-# backported:  https://github.com/containers/buildah/commit/c61925b8936e93a5e900f91b653a846f7ea3a9ed.patch
-Patch9: podman-CVE-2020-10696.patch
-# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-8945
-# backported:  https://github.com/containers/skopeo/pull/825.patch
-Patch10: podman-CVE-2020-8945.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1853326
-Patch11: 0001-bump-github.com-containers-buildah-to-v1.11.5.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1860506
-# backported:  https://github.com/containers/podman/pull/7306.patch
-Patch12: podman-1860506.patch
-# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-14040
-# backported:  https://github.com/containers/podman/commit/9c7c476cc49687e9f6aa34c7ef0524753e0ec30a.patch
-Patch13: podman-CVE-2020-14040.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1877699
-# patch:       https://github.com/containers/podman/commit/b65de0f71c33ae1d3558132261f159e321c8edf1.patch
-Patch14: podman-1877699.patch
-# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2020-14370
-# patch:       0001-Fix-CVE-2020-14370.patch
-Patch15: podman-CVE-2020-14370.patch
-Patch16: podman-1895027.patch
-# tracker bug: https://bugzilla.redhat.com/show_bug.cgi?id=CVE-2021-20188
-# patch:       0001-Restrict-caps-of-non-root-processes-in-priv-containe.patch
-Patch17: podman-CVE-2021-20188.patch
-# related bug: https://bugzilla.redhat.com/show_bug.cgi?id=1930552
-Patch18: 0001-Only-drop-all-caps-in-exec-when-non-root.patch
+%if 0%{?branch:1}
+Source0: https://%{import_path}/tarball/%{commit0}/%{branch}-%{shortcommit0}.tar.gz
+%else
+Source0: https://%{import_path}/archive/%{commit0}/%{name}-%{version}-%{shortcommit0}.tar.gz
+%endif
 Provides: %{name}-manpages = %{version}-%{release}
 Obsoletes: %{name}-manpages < %{version}-%{release}
 %if 0%{?rhel} <= 7 && ! 0%{?fedora}
@@ -266,7 +220,11 @@ Requires: jq
 This package contains system tests for %{name}
 
 %prep
-%autosetup -Sgit -n %{repo}-%{commit0}
+%if 0%{?branch:1}
+%autosetup -Sgit -n containers-%{name}-%{shortcommit0}
+%else
+%autosetup -Sgit -n %{name}-%{commit0}
+%endif
 
 sed -i 's/install.bin: podman/install.bin:/' Makefile
 sed -i 's/install.man: docs/install.man:/' Makefile
@@ -370,7 +328,6 @@ exit 0
 %{_unitdir}/io.%{name}.socket
 %{_userunitdir}/io.%{name}.service
 %{_userunitdir}/io.%{name}.socket
-
 %{_usr}/lib/tmpfiles.d/%{name}.conf
 
 %files docker
@@ -386,6 +343,19 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Wed Apr 27 2022 Jindrich Novy <jnovy@redhat.com> - 1.6.4-32
+- update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
+  (https://github.com/containers/podman/commit/aba15dd)
+
+* Tue Apr 26 2022 Jindrich Novy <jnovy@redhat.com> - 1.6.4-31
+- drop libseccomp dependency
+- Related: #2074089
+
+* Tue Apr 26 2022 Jindrich Novy <jnovy@redhat.com> - 1.6.4-30
+- update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
+  (https://github.com/containers/podman/commit/c19e460)
+- Related: #2074089
+
 * Mon Feb 22 2021 Jindrich Novy <jnovy@redhat.com> - 1.6.4-29
 - fix "podman can not create user inside of container"
 - Related: #1930552
