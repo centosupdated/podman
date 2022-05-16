@@ -29,7 +29,7 @@ Name: podman
 Version: 1.6.4
 Release: 32%{?dist}
 Summary: Manage Pods, Containers and Container Images
-ExcludeArch: %{ix86} s390 ppc ppc64
+ExcludeArch: s390 ppc ppc64
 License: ASL 2.0
 URL: https://%{name}.io/
 %if 0%{?branch:1}
