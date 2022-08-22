@@ -22,14 +22,14 @@
 %global provider_prefix %{provider}.%{provider_tld}/%{project}/%{repo}
 %global import_path %{provider_prefix}
 %global git0 https://%{provider}.%{provider_tld}/%{project}/%{repo}
-%global commit0 aba15ddb66e49bdb534f2be7af621626534d8912
+%global commit0 7667df8e5f9217416daa3f62c3c48dfc06c40218
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 
 Name: podman
 Version: 1.6.4
-Release: 32%{?dist}
+Release: 36%{?dist}
 Summary: Manage Pods, Containers and Container Images
-ExcludeArch: s390 ppc ppc64
+ExcludeArch: %{ix86} s390 ppc ppc64
 License: ASL 2.0
 URL: https://%{name}.io/
 %if 0%{?branch:1}
@@ -343,6 +343,21 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Tue Aug 16 2022 Jindrich Novy <jnovy@redhat.com> - 1.6.4-36
+- update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
+  (https://github.com/containers/podman/commit/7667df8)
+
+* Wed Jun 29 2022 Jindrich Novy <jnovy@redhat.com> - 1.6.4-35
+- update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
+  (https://github.com/containers/podman/commit/e330751)
+
+* Wed Jun 29 2022 Jindrich Novy <jnovy@redhat.com> - 1.6.4-34
+- fix RHEL7 regressions - thanks to Valentin Rothberg
+
+* Mon Jun 13 2022 Jindrich Novy <jnovy@redhat.com> - 1.6.4-33
+- update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
+  (https://github.com/containers/podman/commit/68af661)
+
 * Wed Apr 27 2022 Jindrich Novy <jnovy@redhat.com> - 1.6.4-32
 - update to the latest content of https://github.com/containers/podman/tree/v1.6.4-rhel
   (https://github.com/containers/podman/commit/aba15dd)
