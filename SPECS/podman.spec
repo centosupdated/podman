@@ -14,14 +14,14 @@ go build -buildmode pie -compiler gc -tags="rpm_crashtraceback libtrust_openssl 
 
 %global import_path github.com/containers/podman
 %global branch v3.0.1-rhel
-%global commit0 4f91b3737fbb2deae78cdb3120a7a4611ceef1da
+%global commit0 37cd5bfe145d43e8c94406224c7c252d0105e517
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 %global cataver 0.1.5
 %global dnsnamever 1.1.1
 
 Name: podman
 Version: 3.0.1
-Release: 7%{?dist}
+Release: 13%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
@@ -338,6 +338,36 @@ exit 0
 %{_datadir}/%{name}/test
 
 %changelog
+* Tue Aug 02 2022 Jindrich Novy <jnovy@redhat.com> - 3.0.1-13
+- update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
+  (https://github.com/containers/podman/commit/37cd5bf)
+- Related: #2061390
+
+* Wed Jul 27 2022 Jindrich Novy <jnovy@redhat.com> - 3.0.1-12
+- update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
+  (https://github.com/containers/podman/commit/1c4d1a7)
+- Related: #2061390
+
+* Wed Jul 06 2022 Jindrich Novy <jnovy@redhat.com> - 3.0.1-11
+- update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
+  (https://github.com/containers/podman/commit/4cd74c2)
+- Related: #2061390
+
+* Wed Apr 27 2022 Jindrich Novy <jnovy@redhat.com> - 3.0.1-10
+- update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
+  (https://github.com/containers/podman/commit/47b310e)
+- Related: #2061390
+
+* Tue Apr 19 2022 Jindrich Novy <jnovy@redhat.com> - 3.0.1-9
+- update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
+  (https://github.com/containers/podman/commit/801b7e8)
+- Resolves: #2074144
+
+* Mon Apr 04 2022 Jindrich Novy <jnovy@redhat.com> - 3.0.1-8
+- update to the latest content of https://github.com/containers/podman/tree/v3.0.1-rhel
+  (https://github.com/containers/podman/commit/c5d8129)
+- Related: #2061390
+
 * Mon Oct 11 2021 Jindrich Novy <jnovy@redhat.com> - 3.0.1-7
 - add missing docker man pages
 - Related: #2009106
