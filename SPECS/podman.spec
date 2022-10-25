@@ -8,7 +8,7 @@ GO111MODULE=off go build -buildmode pie -compiler gc -tags="rpm_crashtraceback $
 
 %global import_path github.com/containers/podman
 %global branch v4.1.1-rhel
-%global commit0 fa692a6b4a1131c76eb3d5beacb155855e733785
+%global commit0 7f5e2fd58bdc312ba67e7b912c89e03fa27f814a
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 %global cataver 0.1.7
 #%%global dnsnamever 1.3.0
@@ -22,7 +22,7 @@ GO111MODULE=off go build -buildmode pie -compiler gc -tags="rpm_crashtraceback $
 Epoch: 2
 Name: podman
 Version: 4.1.1
-Release: 2%{?dist}
+Release: 7%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
@@ -414,6 +414,31 @@ exit 0
 %{_libexecdir}/%{name}/gvproxy
 
 %changelog
+* Tue Oct 11 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.1.1-7
+- update to the latest content of https://github.com/containers/podman/tree/v4.1.1-rhel
+  (https://github.com/containers/podman/commit/7f5e2fd)
+- Resolves: #2130912
+
+* Tue Oct 11 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.1.1-6
+- update to the latest content of https://github.com/containers/podman/tree/v4.1.1-rhel
+  (https://github.com/containers/podman/commit/2e917df)
+- Resolves: #2132413
+
+* Tue Oct 11 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.1.1-5
+- update to the latest content of https://github.com/containers/podman/tree/v4.1.1-rhel
+  (https://github.com/containers/podman/commit/46e1da6)
+- Resolves: #2132993
+
+* Mon Oct 10 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.1.1-4
+- update to the latest content of https://github.com/containers/podman/tree/v4.1.1-rhel
+  (https://github.com/containers/podman/commit/735c155)
+- Resolves: #2126243
+
+* Thu Sep 29 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.1.1-3
+- update to the latest content of https://github.com/containers/podman/tree/v4.1.1-rhel
+  (https://github.com/containers/podman/commit/75e92a2)
+- Resolves: #2130912
+
 * Fri Jul 08 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.1.1-2
 - update to the latest content of https://github.com/containers/podman/tree/v4.1.1-rhel
   (https://github.com/containers/podman/commit/fa692a6)
