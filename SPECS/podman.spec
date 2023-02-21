@@ -8,7 +8,7 @@ GO111MODULE=off go build -buildmode pie -compiler gc -tags="rpm_crashtraceback $
 
 %global import_path github.com/containers/podman
 %global branch v4.0-rhel
-%global commit0 33084ebddd42a41d50e3426ff81d69115404ab33
+%global commit0 0b0062781609c226c31c4e26a368d3ea2eda6e27
 %global shortcommit0 %(c=%{commit0}; echo ${c:0:7})
 %global cataver 0.1.7
 #%%global dnsnamever 1.3.0
@@ -22,7 +22,7 @@ GO111MODULE=off go build -buildmode pie -compiler gc -tags="rpm_crashtraceback $
 Epoch: 2
 Name: podman
 Version: 4.0.2
-Release: 8%{?dist}
+Release: 9%{?dist}
 Summary: Manage Pods, Containers and Container Images
 License: ASL 2.0 and GPLv3+
 URL: https://%{name}.io/
@@ -409,6 +409,11 @@ exit 0
 %{_libexecdir}/%{name}/gvproxy
 
 %changelog
+* Thu Feb 09 2023 Jindrich Novy <jnovy@redhat.com> - 2:4.0.2-9
+- update to the latest content of https://github.com/containers/podman/tree/v4.0-rhel
+  (https://github.com/containers/podman/commit/0b00627)
+- Resolves: #2154015
+
 * Tue Aug 02 2022 Jindrich Novy <jnovy@redhat.com> - 2:4.0.2-8
 - update to the latest content of https://github.com/containers/podman/tree/v4.0-rhel
   (https://github.com/containers/podman/commit/33084eb)
